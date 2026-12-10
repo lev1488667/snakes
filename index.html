@@ -57,13 +57,14 @@ function resize() {
 window.addEventListener('resize', resize);
 resize();
 
-const WORLD = 3000;          // размер мира
-const SEG_DIST = 6;          // расстояние между сегментами
+const WORLD = 3000;
+const SEG_DIST = 6;
 const BASE_SPEED = 2.2;
 const BOOST_SPEED = 4.2;
 const START_LEN = 12;
-const FOOD_COUNT = 500;
+const FOOD_COUNT = 900;      // ← было 500, еды больше
 const BOT_COUNT = 8;
+const FOOD_GROWTH = 3;       // ← сколько сегментов даёт одна еда
 
 let player, bots, foods, camera, mouse, boosting, alive;
 
@@ -123,7 +124,6 @@ document.addEventListener('keyup', e => { if (e.code === 'Space') boosting = fal
 function updateSnake(s, targetX, targetY, wantBoost) {
   if (s.dead) return;
 
-  // угол к цели
   const head = s.segs[0];
   const desired = Math.atan2(targetY - head.y, targetX - head.x);
   let diff = desired - s.angle;
@@ -131,9 +131,9 @@ function updateSnake(s, targetX, targetY, wantBoost) {
   while (diff < -Math.PI) diff += Math.PI * 2;
   s.angle += Math.max(-0.12, Math.min(0.12, diff));
 
-  s.boost = wantBoost && s.segs.length > START_LEN + 2;
-  if (s.boost) {
-    s.segs.pop(); // тратим длину
+  s.boost = wantBoost && s.segs.length > START_LEN + 5;
+  if (s.boost && Math.random() < 0.35) {
+    s.segs.pop();
     if (Math.random() < 0.3) foods.push({ x: head.x + rand(-10,10), y: head.y + rand(-10,10), r: 4, hue: rand(0,360) });
   }
 
@@ -141,10 +141,8 @@ function updateSnake(s, targetX, targetY, wantBoost) {
   const nx = head.x + Math.cos(s.angle) * sp;
   const ny = head.y + Math.sin(s.angle) * sp;
 
-  // границы
   if (nx < 0 || nx > WORLD || ny < 0 || ny > WORLD) { s.dead = true; return; }
 
-  // движение сегментов
   let px = nx, py = ny;
   for (let i = 0; i < s.segs.length; i++) {
     const seg = s.segs[i];
@@ -167,7 +165,6 @@ function checkCollisions(s, allSnakes) {
       const seg = other.segs[i];
       if (Math.hypot(head.x - seg.x, head.y - seg.y) < 10) {
         s.dead = true;
-        // рассыпаем еду
         for (let k = 0; k < s.segs.length; k += 2) {
           foods.push({ x: s.segs[k].x, y: s.segs[k].y, r: rand(4,7), hue: rand(0,360) });
         }
@@ -177,7 +174,7 @@ function checkCollisions(s, allSnakes) {
   }
 }
 
-// ---- Еда ----
+// ---- Еда (рост x3) ----
 function eatFood(s) {
   if (s.dead) return;
   const head = s.segs[0];
@@ -185,8 +182,10 @@ function eatFood(s) {
     const f = foods[i];
     if (Math.hypot(head.x - f.x, head.y - f.y) < 14) {
       foods.splice(i, 1);
-      s.segs.push({ x: s.segs[s.segs.length-1].x, y: s.segs[s.segs.length-1].y });
-      s.score += 10;
+      for (let g = 0; g < FOOD_GROWTH; g++) {
+        s.segs.push({ x: s.segs[s.segs.length-1].x, y: s.segs[s.segs.length-1].y });
+      }
+      s.score += 10 * FOOD_GROWTH;
       foods.push(placeFood());
     }
   }
@@ -196,20 +195,17 @@ function eatFood(s) {
 function updateBots() {
   for (const b of bots) {
     if (b.dead) {
-      // респавн через время
       if (Math.random() < 0.005) {
         const nb = makeSnake(rand(200, WORLD-200), rand(200, WORLD-200), rand(8, 15), b.color, true);
         Object.assign(b, nb);
       }
       continue;
     }
-    // ищем ближайшую еду
     let nearest = null, nd = 999999;
     for (const f of foods) {
       const d = Math.hypot(b.segs[0].x - f.x, b.segs[0].y - f.y);
       if (d < nd) { nd = d; nearest = f; }
     }
-    // уклонение от игрока если близко
     const ph = player.segs[0];
     const distToPlayer = Math.hypot(b.segs[0].x - ph.x, b.segs[0].y - ph.y);
     if (distToPlayer < 120 && !player.dead) {
@@ -235,7 +231,6 @@ function drawSnake(s) {
     ctx.fill();
   }
   ctx.shadowBlur = 0;
-  // глаза
   const eyeOff = 6;
   const perp = s.angle + Math.PI/2;
   for (const side of [-1, 1]) {
@@ -278,7 +273,6 @@ function drawGrid() {
   }
 }
 
-// ---- UI ----
 function updateLeaderboard() {
   const all = [player, ...bots].filter(s => !s.dead);
   all.sort((a, b) => b.score - a.score);
@@ -288,10 +282,8 @@ function updateLeaderboard() {
   ).join('');
 }
 
-// ---- Игровой цикл ----
 function loop() {
   if (alive) {
-    // игрок
     const head = player.segs[0];
     const worldMouseX = camera.x + (mouse.x - W/2) / camera.zoom;
     const worldMouseY = camera.y + (mouse.y - H/2) / camera.zoom;
@@ -304,7 +296,6 @@ function loop() {
       eatFood(s);
     }
 
-    // камера
     camera.x += (player.segs[0].x - camera.x) * 0.1;
     camera.y += (player.segs[0].y - camera.y) * 0.1;
     const targetZoom = Math.max(0.5, 1 - player.segs.length * 0.003);
@@ -320,7 +311,6 @@ function loop() {
     }
   }
 
-  // рендер
   ctx.fillStyle = '#0a0a12';
   ctx.fillRect(0, 0, W, H);
   ctx.save();
