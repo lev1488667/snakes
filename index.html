@@ -32,6 +32,20 @@
     position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
     color: #666; font-size: 13px; white-space: nowrap;
   }
+  /* Кнопка ускорения для телефона */
+  #boostBtn {
+    position: fixed; bottom: 30px; right: 30px;
+    width: 80px; height: 80px; border-radius: 50%;
+    background: #e94560cc; border: 3px solid #fff;
+    color: #fff; font-size: 14px; font-weight: bold;
+    display: none; align-items: center; justify-content: center;
+    touch-action: none; z-index: 5;
+  }
+  #boostBtn:active { background: #ff6b81; transform: scale(0.95); }
+  @media (max-width: 900px) {
+    #boostBtn { display: flex; }
+    #hint { display: none; }
+  }
 </style>
 </head>
 <body>
@@ -39,6 +53,7 @@
 <div id="ui">Длина: <span id="len">10</span></div>
 <div id="leaderboard"></div>
 <div id="hint">Мышь / палец — поворот · ЛКМ / пробел — ускорение</div>
+<button id="boostBtn">BOOST</button>
 <div id="gameover">
   <h1>Ты взорвался</h1>
   <p id="finalScore"></p>
@@ -62,9 +77,9 @@ const SEG_DIST = 6;
 const BASE_SPEED = 2.2;
 const BOOST_SPEED = 4.2;
 const START_LEN = 12;
-const FOOD_COUNT = 900;      // ← было 500, еды больше
+const FOOD_COUNT = 900;
 const BOT_COUNT = 8;
-const FOOD_GROWTH = 3;       // ← сколько сегментов даёт одна еда
+const FOOD_GROWTH = 3;
 
 let player, bots, foods, camera, mouse, boosting, alive;
 
@@ -109,16 +124,21 @@ canvas.addEventListener('touchstart', e => {
   e.preventDefault();
   const t = e.touches[0];
   mouse.x = t.clientX; mouse.y = t.clientY;
-  boosting = true;
 }, { passive: false });
 canvas.addEventListener('touchmove', e => {
   e.preventDefault();
   const t = e.touches[0];
   mouse.x = t.clientX; mouse.y = t.clientY;
 }, { passive: false });
-canvas.addEventListener('touchend', () => boosting = false);
 document.addEventListener('keydown', e => { if (e.code === 'Space') boosting = true; });
 document.addEventListener('keyup', e => { if (e.code === 'Space') boosting = false; });
+
+// Кнопка BOOST
+const boostBtn = document.getElementById('boostBtn');
+boostBtn.addEventListener('touchstart', e => { e.preventDefault(); boosting = true; }, { passive: false });
+boostBtn.addEventListener('touchend', e => { e.preventDefault(); boosting = false; }, { passive: false });
+boostBtn.addEventListener('mousedown', () => boosting = true);
+boostBtn.addEventListener('mouseup', () => boosting = false);
 
 // ---- Обновление змейки ----
 function updateSnake(s, targetX, targetY, wantBoost) {
