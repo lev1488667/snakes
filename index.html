@@ -3,139 +3,343 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-<title>Змейка</title>
+<title>Snake.io</title>
 <style>
-  body {
-    margin: 0; background: #1a1a2e; color: #eee;
-    font-family: system-ui, sans-serif;
-    display: flex; flex-direction: column; align-items: center;
-    justify-content: center; height: 100vh; overflow: hidden;
-    touch-action: none;
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #0a0a12; overflow: hidden; font-family: system-ui, sans-serif; touch-action: none; }
+  canvas { display: block; }
+  #ui {
+    position: fixed; top: 16px; left: 16px; color: #fff;
+    font-size: 18px; text-shadow: 0 0 8px #000; pointer-events: none;
   }
-  #score { font-size: 22px; margin-bottom: 8px; }
-  canvas { background: #16213e; border-radius: 12px; box-shadow: 0 0 24px #0008; }
+  #leaderboard {
+    position: fixed; top: 16px; right: 16px; color: #fff;
+    font-size: 14px; text-align: right; text-shadow: 0 0 8px #000;
+    pointer-events: none; line-height: 1.6;
+  }
   #gameover {
-    position: absolute; background: #000c; padding: 24px 32px;
-    border-radius: 16px; text-align: center; display: none;
+    position: fixed; inset: 0; display: none; flex-direction: column;
+    align-items: center; justify-content: center;
+    background: #000a; color: #fff; text-align: center; z-index: 10;
   }
-  #gameover h2 { margin: 0 0 12px; }
-  button {
-    background: #e94560; color: #fff; border: 0; padding: 12px 24px;
-    border-radius: 8px; font-size: 16px; cursor: pointer;
+  #gameover h1 { font-size: 42px; margin-bottom: 12px; }
+  #gameover p { font-size: 20px; margin-bottom: 24px; color: #aaa; }
+  #gameover button {
+    background: #e94560; color: #fff; border: 0; padding: 14px 36px;
+    border-radius: 10px; font-size: 18px; cursor: pointer;
   }
-  .hint { font-size: 13px; color: #888; margin-top: 8px; }
+  #hint {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+    color: #666; font-size: 13px; white-space: nowrap;
+  }
 </style>
 </head>
 <body>
-  <div id="score">Счёт: 0</div>
-  <canvas id="c" width="320" height="320"></canvas>
-  <div class="hint">Свайп или стрелки</div>
-  <div id="gameover">
-    <h2>Игра окончена</h2>
-    <p id="finalScore"></p>
-    <button onclick="restart()">Заново</button>
-  </div>
+<canvas id="c"></canvas>
+<div id="ui">Длина: <span id="len">10</span></div>
+<div id="leaderboard"></div>
+<div id="hint">Мышь / палец — поворот · ЛКМ / пробел — ускорение</div>
+<div id="gameover">
+  <h1>Ты взорвался</h1>
+  <p id="finalScore"></p>
+  <button onclick="restart()">Заново</button>
+</div>
 
 <script>
 const canvas = document.getElementById('c');
 const ctx = canvas.getContext('2d');
-const CELL = 16;
-const COLS = canvas.width / CELL;
-const ROWS = canvas.height / CELL;
-const scoreEl = document.getElementById('score');
-const overEl = document.getElementById('gameover');
+let W, H;
 
-let snake, dir, food, score, timer, alive;
+function resize() {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resize);
+resize();
 
-function init() {
-  snake = [{x: 10, y: 10}];
-  dir = {x: 1, y: 0};
-  score = 0;
-  alive = true;
-  placeFood();
-  scoreEl.textContent = 'Счёт: 0';
-  overEl.style.display = 'none';
-  if (timer) clearInterval(timer);
-  timer = setInterval(tick, 140);
+const WORLD = 3000;          // размер мира
+const SEG_DIST = 6;          // расстояние между сегментами
+const BASE_SPEED = 2.2;
+const BOOST_SPEED = 4.2;
+const START_LEN = 12;
+const FOOD_COUNT = 500;
+const BOT_COUNT = 8;
+
+let player, bots, foods, camera, mouse, boosting, alive;
+
+function rand(a, b) { return a + Math.random() * (b - a); }
+
+function makeSnake(x, y, len, color, isBot) {
+  const segs = [];
+  for (let i = 0; i < len; i++) segs.push({ x: x - i * SEG_DIST, y });
+  return {
+    segs, angle: rand(0, Math.PI * 2), color, isBot,
+    speed: BASE_SPEED, boost: false, dead: false, score: 0,
+  };
 }
 
 function placeFood() {
-  do {
-    food = {x: Math.floor(Math.random() * COLS), y: Math.floor(Math.random() * ROWS)};
-  } while (snake.some(s => s.x === food.x && s.y === food.y));
+  return { x: rand(0, WORLD), y: rand(0, WORLD), r: rand(3, 6), hue: rand(0, 360) };
 }
 
-function tick() {
-  if (!alive) return;
-  const head = {x: snake[0].x + dir.x, y: snake[0].y + dir.y};
-  // стены
-  if (head.x < 0 || head.x >= COLS || head.y < 0 || head.y >= ROWS ||
-      snake.some(s => s.x === head.x && s.y === head.y)) {
-    return gameOver();
+function init() {
+  player = makeSnake(WORLD/2, WORLD/2, START_LEN, '#4ecca3', false);
+  bots = [];
+  for (let i = 0; i < BOT_COUNT; i++) {
+    const colors = ['#e94560', '#ffa45b', '#a06cd5', '#5bc0eb', '#fde74c', '#9bc53d'];
+    bots.push(makeSnake(rand(200, WORLD-200), rand(200, WORLD-200), rand(8, 20),
+      colors[i % colors.length], true));
   }
-  snake.unshift(head);
-  if (head.x === food.x && head.y === food.y) {
-    score += 10;
-    scoreEl.textContent = 'Счёт: ' + score;
-    placeFood();
-  } else {
-    snake.pop();
-  }
-  draw();
+  foods = [];
+  for (let i = 0; i < FOOD_COUNT; i++) foods.push(placeFood());
+
+  camera = { x: player.segs[0].x, y: player.segs[0].y, zoom: 1 };
+  mouse = { x: W/2, y: H/2 };
+  boosting = false;
+  alive = true;
+  document.getElementById('gameover').style.display = 'none';
 }
 
-function draw() {
-  ctx.fillStyle = '#16213e';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  // еда
-  ctx.fillStyle = '#e94560';
-  ctx.beginPath();
-  ctx.arc(food.x * CELL + CELL/2, food.y * CELL + CELL/2, CELL/2 - 1, 0, Math.PI * 2);
-  ctx.fill();
-  // змейка
-  snake.forEach((s, i) => {
-    ctx.fillStyle = i === 0 ? '#4ecca3' : '#3a9e7e';
-    ctx.fillRect(s.x * CELL + 1, s.y * CELL + 1, CELL - 2, CELL - 2);
-  });
-}
-
-function gameOver() {
-  alive = false;
-  clearInterval(timer);
-  overEl.style.display = 'block';
-  document.getElementById('finalScore').textContent = 'Счёт: ' + score;
-}
-
-function restart() { init(); }
-
-// управление клавишами
-document.addEventListener('keydown', e => {
-  if (e.key === 'ArrowUp' && dir.y === 0) dir = {x: 0, y: -1};
-  if (e.key === 'ArrowDown' && dir.y === 0) dir = {x: 0, y: 1};
-  if (e.key === 'ArrowLeft' && dir.x === 0) dir = {x: -1, y: 0};
-  if (e.key === 'ArrowRight' && dir.x === 0) dir = {x: 1, y: 0};
-});
-
-// управление свайпами
-let touchStart = null;
+// ---- Ввод ----
+canvas.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; });
+canvas.addEventListener('mousedown', () => boosting = true);
+canvas.addEventListener('mouseup', () => boosting = false);
 canvas.addEventListener('touchstart', e => {
-  touchStart = {x: e.touches[0].clientX, y: e.touches[0].clientY};
-});
-canvas.addEventListener('touchend', e => {
-  if (!touchStart) return;
-  const dx = e.changedTouches[0].clientX - touchStart.x;
-  const dy = e.changedTouches[0].clientY - touchStart.y;
-  if (Math.abs(dx) > Math.abs(dy)) {
-    if (dx > 20 && dir.x === 0) dir = {x: 1, y: 0};
-    if (dx < -20 && dir.x === 0) dir = {x: -1, y: 0};
-  } else {
-    if (dy > 20 && dir.y === 0) dir = {x: 0, y: 1};
-    if (dy < -20 && dir.y === 0) dir = {x: 0, y: -1};
+  e.preventDefault();
+  const t = e.touches[0];
+  mouse.x = t.clientX; mouse.y = t.clientY;
+  boosting = true;
+}, { passive: false });
+canvas.addEventListener('touchmove', e => {
+  e.preventDefault();
+  const t = e.touches[0];
+  mouse.x = t.clientX; mouse.y = t.clientY;
+}, { passive: false });
+canvas.addEventListener('touchend', () => boosting = false);
+document.addEventListener('keydown', e => { if (e.code === 'Space') boosting = true; });
+document.addEventListener('keyup', e => { if (e.code === 'Space') boosting = false; });
+
+// ---- Обновление змейки ----
+function updateSnake(s, targetX, targetY, wantBoost) {
+  if (s.dead) return;
+
+  // угол к цели
+  const head = s.segs[0];
+  const desired = Math.atan2(targetY - head.y, targetX - head.x);
+  let diff = desired - s.angle;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  s.angle += Math.max(-0.12, Math.min(0.12, diff));
+
+  s.boost = wantBoost && s.segs.length > START_LEN + 2;
+  if (s.boost) {
+    s.segs.pop(); // тратим длину
+    if (Math.random() < 0.3) foods.push({ x: head.x + rand(-10,10), y: head.y + rand(-10,10), r: 4, hue: rand(0,360) });
   }
-  touchStart = null;
-});
+
+  const sp = s.boost ? BOOST_SPEED : BASE_SPEED;
+  const nx = head.x + Math.cos(s.angle) * sp;
+  const ny = head.y + Math.sin(s.angle) * sp;
+
+  // границы
+  if (nx < 0 || nx > WORLD || ny < 0 || ny > WORLD) { s.dead = true; return; }
+
+  // движение сегментов
+  let px = nx, py = ny;
+  for (let i = 0; i < s.segs.length; i++) {
+    const seg = s.segs[i];
+    const dx = px - seg.x, dy = py - seg.y;
+    const d = Math.hypot(dx, dy) || 1;
+    const move = Math.min(d, SEG_DIST * 2);
+    seg.x += (dx / d) * move;
+    seg.y += (dy / d) * move;
+    px = seg.x; py = seg.y;
+  }
+}
+
+// ---- Столкновения ----
+function checkCollisions(s, allSnakes) {
+  if (s.dead) return;
+  const head = s.segs[0];
+  for (const other of allSnakes) {
+    if (other === s || other.dead) continue;
+    for (let i = 3; i < other.segs.length; i++) {
+      const seg = other.segs[i];
+      if (Math.hypot(head.x - seg.x, head.y - seg.y) < 10) {
+        s.dead = true;
+        // рассыпаем еду
+        for (let k = 0; k < s.segs.length; k += 2) {
+          foods.push({ x: s.segs[k].x, y: s.segs[k].y, r: rand(4,7), hue: rand(0,360) });
+        }
+        return;
+      }
+    }
+  }
+}
+
+// ---- Еда ----
+function eatFood(s) {
+  if (s.dead) return;
+  const head = s.segs[0];
+  for (let i = foods.length - 1; i >= 0; i--) {
+    const f = foods[i];
+    if (Math.hypot(head.x - f.x, head.y - f.y) < 14) {
+      foods.splice(i, 1);
+      s.segs.push({ x: s.segs[s.segs.length-1].x, y: s.segs[s.segs.length-1].y });
+      s.score += 10;
+      foods.push(placeFood());
+    }
+  }
+}
+
+// ---- Боты ----
+function updateBots() {
+  for (const b of bots) {
+    if (b.dead) {
+      // респавн через время
+      if (Math.random() < 0.005) {
+        const nb = makeSnake(rand(200, WORLD-200), rand(200, WORLD-200), rand(8, 15), b.color, true);
+        Object.assign(b, nb);
+      }
+      continue;
+    }
+    // ищем ближайшую еду
+    let nearest = null, nd = 999999;
+    for (const f of foods) {
+      const d = Math.hypot(b.segs[0].x - f.x, b.segs[0].y - f.y);
+      if (d < nd) { nd = d; nearest = f; }
+    }
+    // уклонение от игрока если близко
+    const ph = player.segs[0];
+    const distToPlayer = Math.hypot(b.segs[0].x - ph.x, b.segs[0].y - ph.y);
+    if (distToPlayer < 120 && !player.dead) {
+      updateSnake(b, b.segs[0].x + (b.segs[0].x - ph.x), b.segs[0].y + (b.segs[0].y - ph.y), false);
+    } else if (nearest) {
+      updateSnake(b, nearest.x, nearest.y, false);
+    }
+  }
+}
+
+// ---- Рендер ----
+function drawSnake(s) {
+  if (s.dead) return;
+  const head = s.segs[0];
+  for (let i = s.segs.length - 1; i >= 0; i--) {
+    const seg = s.segs[i];
+    const r = Math.max(4, 12 - i * 0.08);
+    ctx.beginPath();
+    ctx.arc(seg.x, seg.y, r, 0, Math.PI * 2);
+    ctx.fillStyle = s.color;
+    ctx.shadowColor = s.color;
+    ctx.shadowBlur = s.boost ? 20 : 8;
+    ctx.fill();
+  }
+  ctx.shadowBlur = 0;
+  // глаза
+  const eyeOff = 6;
+  const perp = s.angle + Math.PI/2;
+  for (const side of [-1, 1]) {
+    const ex = head.x + Math.cos(s.angle) * 4 + Math.cos(perp) * eyeOff * side;
+    const ey = head.y + Math.sin(s.angle) * 4 + Math.sin(perp) * eyeOff * side;
+    ctx.beginPath();
+    ctx.arc(ex, ey, 3.5, 0, Math.PI * 2);
+    ctx.fillStyle = '#fff';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(ex + Math.cos(s.angle)*1.5, ey + Math.sin(s.angle)*1.5, 1.8, 0, Math.PI*2);
+    ctx.fillStyle = '#000';
+    ctx.fill();
+  }
+}
+
+function drawFood() {
+  for (const f of foods) {
+    ctx.beginPath();
+    ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+    ctx.fillStyle = `hsl(${f.hue}, 80%, 60%)`;
+    ctx.shadowColor = ctx.fillStyle;
+    ctx.shadowBlur = 12;
+    ctx.fill();
+  }
+  ctx.shadowBlur = 0;
+}
+
+function drawGrid() {
+  const gs = 80;
+  ctx.strokeStyle = '#ffffff08';
+  ctx.lineWidth = 1;
+  const startX = Math.floor((camera.x - W/2/camera.zoom) / gs) * gs;
+  const startY = Math.floor((camera.y - H/2/camera.zoom) / gs) * gs;
+  for (let x = startX; x < camera.x + W/2/camera.zoom + gs; x += gs) {
+    ctx.beginPath(); ctx.moveTo(x, camera.y - H/2/camera.zoom); ctx.lineTo(x, camera.y + H/2/camera.zoom); ctx.stroke();
+  }
+  for (let y = startY; y < camera.y + H/2/camera.zoom + gs; y += gs) {
+    ctx.beginPath(); ctx.moveTo(camera.x - W/2/camera.zoom, y); ctx.lineTo(camera.x + W/2/camera.zoom, y); ctx.stroke();
+  }
+}
+
+// ---- UI ----
+function updateLeaderboard() {
+  const all = [player, ...bots].filter(s => !s.dead);
+  all.sort((a, b) => b.score - a.score);
+  const el = document.getElementById('leaderboard');
+  el.innerHTML = all.slice(0, 5).map((s, i) =>
+    `<div style="color:${s === player ? '#4ecca3' : '#aaa'}">${i+1}. ${s === player ? 'Ты' : 'Бот'} — ${s.score}</div>`
+  ).join('');
+}
+
+// ---- Игровой цикл ----
+function loop() {
+  if (alive) {
+    // игрок
+    const head = player.segs[0];
+    const worldMouseX = camera.x + (mouse.x - W/2) / camera.zoom;
+    const worldMouseY = camera.y + (mouse.y - H/2) / camera.zoom;
+    updateSnake(player, worldMouseX, worldMouseY, boosting);
+    updateBots();
+
+    const all = [player, ...bots];
+    for (const s of all) {
+      checkCollisions(s, all);
+      eatFood(s);
+    }
+
+    // камера
+    camera.x += (player.segs[0].x - camera.x) * 0.1;
+    camera.y += (player.segs[0].y - camera.y) * 0.1;
+    const targetZoom = Math.max(0.5, 1 - player.segs.length * 0.003);
+    camera.zoom += (targetZoom - camera.zoom) * 0.02;
+
+    document.getElementById('len').textContent = player.segs.length;
+    updateLeaderboard();
+
+    if (player.dead && alive) {
+      alive = false;
+      document.getElementById('gameover').style.display = 'flex';
+      document.getElementById('finalScore').textContent = 'Длина: ' + player.segs.length;
+    }
+  }
+
+  // рендер
+  ctx.fillStyle = '#0a0a12';
+  ctx.fillRect(0, 0, W, H);
+  ctx.save();
+  ctx.translate(W/2, H/2);
+  ctx.scale(camera.zoom, camera.zoom);
+  ctx.translate(-camera.x, -camera.y);
+  drawGrid();
+  drawFood();
+  for (const b of bots) drawSnake(b);
+  drawSnake(player);
+  ctx.restore();
+
+  requestAnimationFrame(loop);
+}
+
+function restart() { init(); alive = true; }
 
 init();
+loop();
 </script>
 </body>
 </html>
