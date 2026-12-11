@@ -192,7 +192,6 @@ function soundAchievement() {
   setTimeout(() => playSound(784, 0.2, 'sine', 0.1), 200);
 }
 
-// ---- 20 ДОСТИЖЕНИЙ (сложнее) ----
 const ACHIEVEMENTS = [
   { id: 'first_blood', icon: '🩸', title: 'Первая кровь', desc: 'Съешь 1 точку', reward: 'skin_tiger', check: (s) => s.totalFoodEaten >= 1 },
   { id: 'hungry', icon: '🍎', title: 'Голодный', desc: 'Съешь 500 точек', reward: 'skin_zebra', check: (s) => s.totalFoodEaten >= 500 },
@@ -216,7 +215,6 @@ const ACHIEVEMENTS = [
   { id: 'god', icon: '👑', title: 'Бог змей', desc: 'Длина 300', reward: 'skin_rainbow', check: (s) => s.maxLength >= 300 },
 ];
 
-// ---- 24 СКИНА (2 бесплатных + 22 за достижения) ----
 const SKINS = [
   { id: 'default', name: 'Зелёный', free: true, draw: (c, seg, i, r) => { c.fillStyle = '#4ecca3'; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
   { id: 'skin_ghost', name: 'Призрак', free: true, draw: (c, seg, i, r) => { c.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.9)' : 'rgba(150,150,255,0.7)'; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
@@ -559,9 +557,7 @@ function updateSnake(s, targetX, targetY, wantBoost, dt) {
     s.segs.pop();
     if (Math.random() < 0.3) foods.push({ x: head.x + rand(-10,10), y: head.y + rand(-10,10), r: 4, hue: rand(0,360) });
   }
-  if (s.boost) {
-    if (s === player) usedBoostThisRound = true;
-  }
+  if (s.boost && s === player) usedBoostThisRound = true;
 
   const sp = getSpeed(s) * dt;
   const nx = head.x + Math.cos(s.angle) * sp;
@@ -592,9 +588,7 @@ function checkCollisions(s, allSnakes) {
       const seg = other.segs[i];
       if (Math.hypot(head.x - seg.x, head.y - seg.y) < 14) {
         s.dead = true;
-        if (other === player && s.isBot) {
-          gameStats.botsKilled++;
-        }
+        if (other === player && s.isBot) gameStats.botsKilled++;
         for (let k = 0; k < s.segs.length; k += 2) foods.push({ x: s.segs[k].x, y: s.segs[k].y, r: rand(4,7), hue: rand(0,360) });
         return;
       }
@@ -615,10 +609,7 @@ function eatFood(s) {
       }
       s.score += 10 * FOOD_GROWTH;
       foods.push(placeFood());
-      if (s === player) {
-        gameStats.totalFoodEaten++;
-        soundEat();
-      }
+      if (s === player) { gameStats.totalFoodEaten++; soundEat(); }
     }
   }
 }
@@ -641,15 +632,14 @@ function wouldCollide(b, tx, ty, all) {
   return false;
 }
 
-// ---- БОТЫ v7: далеко от игрока, реже крутятся ----
+// ---- БОТЫ v9: не крутятся, не исчезают, далеко от игрока ----
 function findSafeSpawn(b) {
-  // ищем точку не ближе 600px от игрока и 200px от других ботов
-  for (let tries = 0; tries < 20; tries++) {
-    const x = rand(300, WORLD-300);
-    const y = rand(300, WORLD-300);
+  for (let tries = 0; tries < 30; tries++) {
+    const x = rand(400, WORLD-400);
+    const y = rand(400, WORLD-400);
     if (player && !player.dead) {
-      const dPlayer = Math.hypot(player.segs[0].x - x, player.segs[0].y - y);
-      if (dPlayer < 600) continue;
+      const dP = Math.hypot(player.segs[0].x - x, player.segs[0].y - y);
+      if (dP < 700) continue;
     }
     let ok = true;
     for (const other of bots) {
@@ -659,54 +649,14 @@ function findSafeSpawn(b) {
     }
     if (ok) return { x, y };
   }
-  // если не нашли — любая точка не ближе 400px от игрока
-  for (let tries = 0; tries < 20; tries++) {
-    const x = rand(300, WORLD-300);
-    const y = rand(300, WORLD-300);
-    if (player && !player.dead) {
-      const dPlayer = Math.hypot(player.segs[0].x - x, player.segs[0].y - y);
-      if (dPlayer < 400) continue;
-    }
-    return { x, y };
-  }
-  // совсем крайний случай
-  return { x: rand(300, WORLD-300), y: rand(300, WORLD-300) };
-}
-
-// ---- БОТЫ v8: не исчезают рядом с игроком ----
-function findSafeSpawn(b) {
-  for (let tries = 0; tries < 20; tries++) {
-    const x = rand(300, WORLD-300);
-    const y = rand(300, WORLD-300);
-    if (player && !player.dead) {
-      const dPlayer = Math.hypot(player.segs[0].x - x, player.segs[0].y - y);
-      if (dPlayer < 600) continue;
-    }
-    let ok = true;
-    for (const other of bots) {
-      if (other === b || other.dead) continue;
-      const d = Math.hypot(other.segs[0].x - x, other.segs[0].y - y);
-      if (d < 200) { ok = false; break; }
-    }
-    if (ok) return { x, y };
-  }
-  for (let tries = 0; tries < 20; tries++) {
-    const x = rand(300, WORLD-300);
-    const y = rand(300, WORLD-300);
-    if (player && !player.dead) {
-      const dPlayer = Math.hypot(player.segs[0].x - x, player.segs[0].y - y);
-      if (dPlayer < 400) continue;
-    }
-    return { x, y };
-  }
-  return { x: rand(300, WORLD-300), y: rand(300, WORLD-300) };
+  return { x: rand(400, WORLD-400), y: rand(400, WORLD-400) };
 }
 
 function updateBots(dt) {
   const all = [player, ...bots];
   for (const b of bots) {
     if (b.dead) {
-      if (Math.random() < 0.02) {
+      if (Math.random() < 0.03) {
         const pos = findSafeSpawn(b);
         const nb = makeSnake(pos.x, pos.y, rand(8, 15), b.color, true, randomBotName());
         Object.assign(b, nb);
@@ -717,22 +667,22 @@ function updateBots(dt) {
 
     const head = b.segs[0];
 
-    // проверяем, рядом ли игрок
+    // рядом ли игрок
     let playerNear = false;
     if (player && !player.dead) {
       const dP = Math.hypot(head.x - player.segs[0].x, head.y - player.segs[0].y);
-      if (dP < 500) playerNear = true;
+      if (dP < 600) playerNear = true;
     }
 
-    // ---- АНТИ-КРУЧЕНИЕ: 3 сек, только если игрок далеко ----
+    // анти-кручение: 3 сек, только если игрок далеко
     if (!b._history) b._history = [];
     b._history.push({ x: head.x, y: head.y });
-    if (b._history.length > 180) b._history.shift(); // 3 сек
+    if (b._history.length > 180) b._history.shift();
 
     if (b._history.length >= 180 && !playerNear) {
       const old = b._history[0];
       const dist = Math.hypot(head.x - old.x, head.y - old.y);
-      if (dist < 120) {
+      if (dist < 150) {
         const pos = findSafeSpawn(b);
         const dx = pos.x - head.x;
         const dy = pos.y - head.y;
@@ -743,7 +693,7 @@ function updateBots(dt) {
       }
     }
 
-    // ---- Логика ----
+    // логика
     let food = null, foodDist = 999999;
     for (const f of foods) {
       const d = Math.hypot(head.x - f.x, head.y - f.y);
@@ -819,6 +769,7 @@ function updateBots(dt) {
     }
   }
 }
+
 function drawSnake(s) {
   if (s.dead) return;
   const head = s.segs[0];
