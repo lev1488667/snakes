@@ -35,6 +35,7 @@
   .btn-red { background: #e94560; }
   .btn-green { background: #4ecca3; }
   .btn-purple { background: #a06cd5; }
+  .btn-gold { background: #fde74c; color: #000; }
   #avatarUpload { display: none; }
   #avatarLabel { background: #a06cd5; color: #fff; border: 0; padding: 10px 24px; border-radius: 8px; font-size: 16px; cursor: pointer; margin: 6px; display: inline-block; }
 
@@ -52,11 +53,24 @@
   #skinMenu.active { display: flex; }
   #skinMenu h2 { color: #fff; margin-bottom: 16px; font-size: 24px; }
   #skinList { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 12px; max-width: 700px; width: 100%; }
-  .skinCard { background: #1a1a2e; border: 2px solid #333; border-radius: 12px; padding: 10px; display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; }
+  .skinCard { background: #1a1a2e; border: 2px solid #333; border-radius: 12px; padding: 10px; display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; position: relative; }
   .skinCard.selected { border-color: #4ecca3; box-shadow: 0 0 12px #4ecca3; }
+  .skinCard.locked { opacity: 0.5; cursor: not-allowed; }
+  .skinCard.locked::after { content: '🔒'; position: absolute; top: 8px; right: 8px; font-size: 20px; }
   .skinCard canvas { background: #0a0a12; border-radius: 8px; }
-  .skinCard span { color: #ccc; font-size: 12px; }
+  .skinCard span { color: #ccc; font-size: 12px; text-align: center; }
+  .skinCard .unlock-hint { font-size: 10px; color: #fde74c; }
   #closeSkin { margin-top: 20px; background: #e94560; color: #fff; border: 0; padding: 12px 30px; border-radius: 8px; font-size: 16px; cursor: pointer; }
+
+  /* Достижения */
+  #achievementsList { display: flex; flex-direction: column; gap: 10px; max-width: 400px; width: 100%; max-height: 300px; overflow-y: auto; margin-bottom: 16px; }
+  .achItem { background: #1a1a2e; border-radius: 8px; padding: 12px; display: flex; align-items: center; gap: 12px; border: 2px solid #333; }
+  .achItem.done { border-color: #4ecca3; }
+  .achItem .icon { font-size: 28px; }
+  .achItem .info { flex: 1; text-align: left; }
+  .achItem .info .title { font-size: 16px; color: #fff; font-weight: bold; }
+  .achItem .info .desc { font-size: 13px; color: #aaa; }
+  .achItem .reward { font-size: 12px; color: #fde74c; }
 
   #gameover { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; background: #000a; color: #fff; text-align: center; z-index: 10; }
   #gameover h1 { font-size: 42px; margin-bottom: 12px; }
@@ -89,8 +103,15 @@
   <div>
     <button class="btn btn-green" id="saveProfile">Сохранить</button>
     <button class="btn btn-purple" id="openSkinFromProfile">🎨 Скин</button>
+    <button class="btn btn-gold" id="openAchievements">🏅 Достижения</button>
     <button class="btn btn-red" id="closeProfile">Закрыть</button>
   </div>
+</div>
+
+<div class="screen" id="achievementsScreen">
+  <h1>🏅 Достижения</h1>
+  <div id="achievementsList"></div>
+  <button class="btn btn-red" id="closeAchievements">Закрыть</button>
 </div>
 
 <div class="screen" id="playScreen">
@@ -145,28 +166,95 @@ function randomBotName() {
   return BOT_NAMES[Math.floor(Math.random() * BOT_NAMES.length)];
 }
 
-const SKINS = [
-  { name: 'Зелёный', draw: (c, seg, i, r) => { c.fillStyle = '#4ecca3'; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
-  { name: 'Тигр', draw: (c, seg, i, r) => { c.fillStyle = i % 3 === 0 ? '#111' : '#ffa45b'; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
-  { name: 'Зебра', draw: (c, seg, i, r) => { c.fillStyle = i % 2 === 0 ? '#fff' : '#111'; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
-  { name: 'Кобра', draw: (c, seg, i, r) => { c.fillStyle = i % 4 === 0 ? '#fde74c' : '#5c3a1e'; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
-  { name: 'Пантера', draw: (c, seg, i, r) => { c.fillStyle = '#2a2a2a'; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); if (i % 3 === 0) { c.fillStyle = '#000'; c.beginPath(); c.arc(seg.x + 3, seg.y - 2, r*0.35, 0, Math.PI*2); c.fill(); } } },
-  { name: 'Арлекин', draw: (c, seg, i, r) => { c.fillStyle = i % 2 === 0 ? '#e94560' : '#a06cd5'; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
-  { name: 'Огонь', draw: (c, seg, i, r) => { const hue = 10 + (i * 4) % 40; c.fillStyle = `hsl(${hue}, 100%, 55%)`; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
-  { name: 'Лёд', draw: (c, seg, i, r) => { const hue = 180 + (i * 3) % 40; c.fillStyle = `hsl(${hue}, 80%, 70%)`; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
-  { name: 'Радуга', draw: (c, seg, i, r) => { const hue = (i * 20) % 360; c.fillStyle = `hsl(${hue}, 80%, 60%)`; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
-  { name: 'Золото', draw: (c, seg, i, r) => { c.fillStyle = i % 2 === 0 ? '#ffd700' : '#b8860b'; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
-  { name: 'Яд', draw: (c, seg, i, r) => { const hue = 90 + (i * 2) % 30; c.fillStyle = `hsl(${hue}, 100%, 45%)`; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
-  { name: 'Призрак', draw: (c, seg, i, r) => { c.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.9)' : 'rgba(150,150,255,0.7)'; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
+// ---- ЗВУКИ (синтез через Web Audio, без файлов) ----
+let audioCtx = null;
+function initAudio() {
+  if (!audioCtx) {
+    try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e) {}
+  }
+}
+function playSound(freq, duration, type = 'sine', volume = 0.1) {
+  if (!audioCtx) return;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.value = freq;
+  gain.gain.value = volume;
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start();
+  osc.stop(audioCtx.currentTime + duration);
+}
+function soundEat() { playSound(880, 0.08, 'square', 0.06); }
+function soundBoost() { playSound(220, 0.15, 'sawtooth', 0.04); }
+function soundDeath() { playSound(110, 0.4, 'sawtooth', 0.1); setTimeout(() => playSound(80, 0.5, 'sawtooth', 0.08), 100); }
+function soundAchievement() {
+  playSound(523, 0.1, 'sine', 0.1);
+  setTimeout(() => playSound(659, 0.1, 'sine', 0.1), 100);
+  setTimeout(() => playSound(784, 0.2, 'sine', 0.1), 200);
+}
+
+// ---- ДОСТИЖЕНИЯ ----
+const ACHIEVEMENTS = [
+  { id: 'first_blood', icon: '🩸', title: 'Первая кровь', desc: 'Съешь 1 точку', reward: 'skin_tiger', check: (stats) => stats.totalFoodEaten >= 1 },
+  { id: 'hungry', icon: '🍎', title: 'Голодный', desc: 'Съешь 100 точек', reward: 'skin_zebra', check: (stats) => stats.totalFoodEaten >= 100 },
+  { id: 'glutton', icon: '🐷', title: 'Обжора', desc: 'Съешь 500 точек', reward: 'skin_cobra', check: (stats) => stats.totalFoodEaten >= 500 },
+  { id: 'long_boi', icon: '📏', title: 'Длинный', desc: 'Достигни длины 50', reward: 'skin_panther', check: (stats) => stats.maxLength >= 50 },
+  { id: 'very_long', icon: '📐', title: 'Очень длинный', desc: 'Достигни длины 100', reward: 'skin_harlequin', check: (stats) => stats.maxLength >= 100 },
+  { id: 'survivor', icon: '⏱️', title: 'Выживший', desc: 'Играй 10 минут суммарно', reward: 'skin_fire', check: (stats) => stats.totalPlayTime >= 600 },
+  { id: 'killer', icon: '💀', title: 'Убийца', desc: 'Убей 10 ботов', reward: 'skin_ice', check: (stats) => stats.botsKilled >= 10 },
+  { id: 'rich', icon: '💰', title: 'Богач', desc: 'Набери 1000 очков', reward: 'skin_gold', check: (stats) => stats.maxScore >= 1000 },
+  { id: 'legend', icon: '🌟', title: 'Легенда', desc: 'Набери 5000 очков', reward: 'skin_poison', check: (stats) => stats.maxScore >= 5000 },
+  { id: 'god', icon: '👑', title: 'Бог змей', desc: 'Достигни длины 200', reward: 'skin_rainbow', check: (stats) => stats.maxLength >= 200 },
 ];
 
+// ---- СКИНЫ ----
+const SKINS = [
+  { id: 'default', name: 'Зелёный', free: true, draw: (c, seg, i, r) => { c.fillStyle = '#4ecca3'; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
+  { id: 'skin_tiger', name: 'Тигр', free: false, draw: (c, seg, i, r) => { c.fillStyle = i % 3 === 0 ? '#111' : '#ffa45b'; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
+  { id: 'skin_zebra', name: 'Зебра', free: false, draw: (c, seg, i, r) => { c.fillStyle = i % 2 === 0 ? '#fff' : '#111'; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
+  { id: 'skin_cobra', name: 'Кобра', free: false, draw: (c, seg, i, r) => { c.fillStyle = i % 4 === 0 ? '#fde74c' : '#5c3a1e'; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
+  { id: 'skin_panther', name: 'Пантера', free: false, draw: (c, seg, i, r) => { c.fillStyle = '#2a2a2a'; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); if (i % 3 === 0) { c.fillStyle = '#000'; c.beginPath(); c.arc(seg.x + 3, seg.y - 2, r*0.35, 0, Math.PI*2); c.fill(); } } },
+  { id: 'skin_harlequin', name: 'Арлекин', free: false, draw: (c, seg, i, r) => { c.fillStyle = i % 2 === 0 ? '#e94560' : '#a06cd5'; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
+  { id: 'skin_fire', name: 'Огонь', free: false, draw: (c, seg, i, r) => { const hue = 10 + (i * 4) % 40; c.fillStyle = `hsl(${hue}, 100%, 55%)`; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
+  { id: 'skin_ice', name: 'Лёд', free: false, draw: (c, seg, i, r) => { const hue = 180 + (i * 3) % 40; c.fillStyle = `hsl(${hue}, 80%, 70%)`; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
+  { id: 'skin_gold', name: 'Золото', free: false, draw: (c, seg, i, r) => { c.fillStyle = i % 2 === 0 ? '#ffd700' : '#b8860b'; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
+  { id: 'skin_poison', name: 'Яд', free: false, draw: (c, seg, i, r) => { const hue = 90 + (i * 2) % 30; c.fillStyle = `hsl(${hue}, 100%, 45%)`; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
+  { id: 'skin_rainbow', name: 'Радуга', free: false, draw: (c, seg, i, r) => { const hue = (i * 20) % 360; c.fillStyle = `hsl(${hue}, 80%, 60%)`; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
+  { id: 'skin_ghost', name: 'Призрак', free: true, draw: (c, seg, i, r) => { c.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.9)' : 'rgba(150,150,255,0.7)'; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
+];
+
+// ---- СОСТОЯНИЕ ----
 let currentSkin = 0;
+let unlockedSkins = ['default', 'skin_ghost']; // стартовые
+let achievementsDone = []; // id выполненных
+let gameStats = {
+  totalFoodEaten: 0,
+  maxLength: START_LEN,
+  totalPlayTime: 0,
+  botsKilled: 0,
+  maxScore: 0
+};
+
+// загрузка
 try {
-  const saved = parseInt(localStorage.getItem('snake_skin') || '0');
-  if (saved >= 0 && saved < SKINS.length) currentSkin = saved;
+  const savedSkin = localStorage.getItem('snake_skin_id') || 'default';
+  const idx = SKINS.findIndex(s => s.id === savedSkin);
+  if (idx >= 0 && unlockedSkins.includes(savedSkin)) currentSkin = idx;
+
+  const savedUnlocked = JSON.parse(localStorage.getItem('snake_unlocked') || '[]');
+  if (Array.isArray(savedUnlocked)) {
+    savedUnlocked.forEach(id => { if (!unlockedSkins.includes(id)) unlockedSkins.push(id); });
+  }
+  const savedAch = JSON.parse(localStorage.getItem('snake_achievements') || '[]');
+  if (Array.isArray(savedAch)) achievementsDone = savedAch;
+  const savedStats = JSON.parse(localStorage.getItem('snake_stats') || '{}');
+  if (savedStats && typeof savedStats === 'object') Object.assign(gameStats, savedStats);
 } catch(e) {}
 
 let player, bots, foods, camera, mouse, boosting, alive, lastTime;
+let roundStartTime = 0;
 let playerName = localStorage.getItem('snake_name') || '';
 let playerAvatar = localStorage.getItem('snake_avatar') || '';
 let personalRecord = parseInt(localStorage.getItem('snake_record') || '0');
@@ -176,6 +264,40 @@ try {
   if (!Array.isArray(allTimeScores)) allTimeScores = [];
 } catch(e) { allTimeScores = []; }
 
+function saveStats() {
+  localStorage.setItem('snake_stats', JSON.stringify(gameStats));
+  localStorage.setItem('snake_achievements', JSON.stringify(achievementsDone));
+  localStorage.setItem('snake_unlocked', JSON.stringify(unlockedSkins));
+}
+
+// ---- ПРОВЕРКА ДОСТИЖЕНИЙ ----
+function checkAchievements() {
+  let newUnlocked = false;
+  ACHIEVEMENTS.forEach(ach => {
+    if (!achievementsDone.includes(ach.id) && ach.check(gameStats)) {
+      achievementsDone.push(ach.id);
+      const skinId = ach.reward;
+      if (!unlockedSkins.includes(skinId)) {
+        unlockedSkins.push(skinId);
+      }
+      newUnlocked = true;
+      soundAchievement();
+      // показать уведомление
+      showAchievementToast(ach);
+    }
+  });
+  if (newUnlocked) saveStats();
+}
+
+function showAchievementToast(ach) {
+  const toast = document.createElement('div');
+  toast.style.cssText = 'position:fixed;top:80px;left:50%;transform:translateX(-50%);background:#1a1a2e;border:3px solid #fde74c;border-radius:12px;padding:16px 24px;z-index:100;text-align:center;color:#fff;box-shadow:0 0 30px #fde74c88;animation:slideDown 0.3s;';
+  toast.innerHTML = `<div style="font-size:32px;">${ach.icon}</div><div style="font-size:18px;font-weight:bold;color:#fde74c;">${ach.title}</div><div style="font-size:13px;color:#aaa;">${ach.desc}</div><div style="font-size:12px;color:#4ecca3;margin-top:6px;">🎁 Новый скин открыт!</div>`;
+  document.body.appendChild(toast);
+  setTimeout(() => toast.remove(), 4000);
+}
+
+// ---- ИГРА ----
 function rand(a, b) { return a + Math.random() * (b - a); }
 
 function makeSnake(x, y, len, color, isBot, name) {
@@ -193,6 +315,7 @@ function makeSnake(x, y, len, color, isBot, name) {
 function placeFood() { return { x: rand(50, WORLD-50), y: rand(50, WORLD-50), r: rand(3, 6), hue: rand(0, 360) }; }
 
 function init() {
+  initAudio();
   player = makeSnake(WORLD/2, WORLD/2, START_LEN, '#4ecca3', false, playerName || 'Ты');
   bots = [];
   for (let i = 0; i < BOT_COUNT; i++) {
@@ -207,23 +330,24 @@ function init() {
   boosting = false;
   alive = true;
   lastTime = performance.now();
+  roundStartTime = Date.now();
   document.getElementById('gameover').style.display = 'none';
   hideAllScreens();
   document.getElementById('bottomNav').style.display = 'none';
 }
 
 canvas.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; });
-canvas.addEventListener('mousedown', () => boosting = true);
+canvas.addEventListener('mousedown', () => { initAudio(); boosting = true; });
 canvas.addEventListener('mouseup', () => boosting = false);
-canvas.addEventListener('touchstart', e => { e.preventDefault(); const t = e.touches[0]; mouse.x = t.clientX; mouse.y = t.clientY; }, { passive: false });
+canvas.addEventListener('touchstart', e => { e.preventDefault(); initAudio(); const t = e.touches[0]; mouse.x = t.clientX; mouse.y = t.clientY; }, { passive: false });
 canvas.addEventListener('touchmove', e => { e.preventDefault(); const t = e.touches[0]; mouse.x = t.clientX; mouse.y = t.clientY; }, { passive: false });
-document.addEventListener('keydown', e => { if (e.code === 'Space') boosting = true; });
+document.addEventListener('keydown', e => { if (e.code === 'Space') { initAudio(); boosting = true; } });
 document.addEventListener('keyup', e => { if (e.code === 'Space') boosting = false; });
 
 const boostBtn = document.getElementById('boostBtn');
-boostBtn.addEventListener('touchstart', e => { e.preventDefault(); boosting = true; }, { passive: false });
+boostBtn.addEventListener('touchstart', e => { e.preventDefault(); initAudio(); boosting = true; }, { passive: false });
 boostBtn.addEventListener('touchend', e => { e.preventDefault(); boosting = false; }, { passive: false });
-boostBtn.addEventListener('mousedown', () => boosting = true);
+boostBtn.addEventListener('mousedown', () => { initAudio(); boosting = true; });
 boostBtn.addEventListener('mouseup', () => boosting = false);
 
 function hideAllScreens() {
@@ -298,12 +422,41 @@ document.getElementById('saveProfile').onclick = () => {
 
 document.getElementById('openSkinFromProfile').onclick = () => { openSkinMenu(); };
 
+// ---- Достижения UI ----
+document.getElementById('openAchievements').onclick = () => {
+  renderAchievements();
+  showScreen('achievementsScreen');
+};
+document.getElementById('closeAchievements').onclick = () => showScreen('profileScreen');
+
+function renderAchievements() {
+  const list = document.getElementById('achievementsList');
+  list.innerHTML = '';
+  ACHIEVEMENTS.forEach(ach => {
+    const done = achievementsDone.includes(ach.id);
+    const item = document.createElement('div');
+    item.className = 'achItem' + (done ? ' done' : '');
+    const skinName = SKINS.find(s => s.id === ach.reward)?.name || '?';
+    item.innerHTML = `
+      <div class="icon">${ach.icon}</div>
+      <div class="info">
+        <div class="title">${ach.title} ${done ? '✅' : ''}</div>
+        <div class="desc">${ach.desc}</div>
+        <div class="reward">🎁 Скин: ${skinName}</div>
+      </div>
+    `;
+    list.appendChild(item);
+  });
+}
+
+// ---- Скины UI ----
 function openSkinMenu() {
   const list = document.getElementById('skinList');
   list.innerHTML = '';
   SKINS.forEach((skin, idx) => {
+    const unlocked = unlockedSkins.includes(skin.id);
     const card = document.createElement('div');
-    card.className = 'skinCard' + (idx === currentSkin ? ' selected' : '');
+    card.className = 'skinCard' + (idx === currentSkin ? ' selected' : '') + (unlocked ? '' : ' locked');
     const c = document.createElement('canvas');
     c.width = 80; c.height = 80;
     const cc = c.getContext('2d');
@@ -315,19 +468,29 @@ function openSkinMenu() {
     label.textContent = skin.name;
     card.appendChild(c);
     card.appendChild(label);
-    card.onclick = () => {
-      currentSkin = idx;
-      try { localStorage.setItem('snake_skin', idx); } catch(e) {}
-      document.querySelectorAll('.skinCard').forEach((el, i) => {
-        el.classList.toggle('selected', i === idx);
-      });
-    };
+    if (!unlocked) {
+      const hint = document.createElement('span');
+      hint.className = 'unlock-hint';
+      // найти достижение, которое открывает этот скин
+      const ach = ACHIEVEMENTS.find(a => a.reward === skin.id);
+      hint.textContent = ach ? `🏅 ${ach.title}` : '🔒 Закрыто';
+      card.appendChild(hint);
+    } else {
+      card.onclick = () => {
+        currentSkin = idx;
+        try { localStorage.setItem('snake_skin_id', skin.id); } catch(e) {}
+        document.querySelectorAll('.skinCard').forEach((el, i) => {
+          el.classList.toggle('selected', i === idx);
+        });
+      };
+    }
     list.appendChild(card);
   });
   document.getElementById('skinMenu').classList.add('active');
 }
 document.getElementById('closeSkin').onclick = () => { document.getElementById('skinMenu').classList.remove('active'); };
 
+// ---- Таблица лидеров ----
 function renderAllTime() {
   const list = document.getElementById('allTimeList');
   list.innerHTML = '';
@@ -413,6 +576,13 @@ function checkCollisions(s, allSnakes) {
       const seg = other.segs[i];
       if (Math.hypot(head.x - seg.x, head.y - seg.y) < 14) {
         s.dead = true;
+        // если бот убил игрока или игрок убил бота — считаем
+        if (s === player && other.isBot) {
+          // игрок врезался в бота — не считается за убийство
+        }
+        if (other === player && s.isBot) {
+          gameStats.botsKilled++;
+        }
         for (let k = 0; k < s.segs.length; k += 2) foods.push({ x: s.segs[k].x, y: s.segs[k].y, r: rand(4,7), hue: rand(0,360) });
         return;
       }
@@ -433,6 +603,10 @@ function eatFood(s) {
       }
       s.score += 10 * FOOD_GROWTH;
       foods.push(placeFood());
+      if (s === player) {
+        gameStats.totalFoodEaten++;
+        soundEat();
+      }
     }
   }
 }
@@ -455,7 +629,6 @@ function wouldCollide(b, tx, ty, all) {
   return false;
 }
 
-// ---- ИСПРАВЛЕННЫЕ БОТЫ ----
 function updateBots(dt) {
   const all = [player, ...bots];
   for (const b of bots) {
@@ -469,7 +642,6 @@ function updateBots(dt) {
 
     const head = b.segs[0];
 
-    // 1. Есть ли рядом другие змейки (в радиусе 200)?
     let nearbySnake = false;
     for (const other of all) {
       if (other === b || other.dead) continue;
@@ -478,7 +650,6 @@ function updateBots(dt) {
       if (d < 200) { nearbySnake = true; break; }
     }
 
-    // 2. Если рядом змейки — НЕ идём к еде, только блуждаем
     let food = null, foodDist = 999999;
     if (!nearbySnake) {
       for (const f of foods) {
@@ -487,7 +658,6 @@ function updateBots(dt) {
       }
     }
 
-    // 3. Угроза (крупнее нас и близко)
     let threat = null, threatDist = 999999;
     for (const other of all) {
       if (other === b || other.dead) continue;
@@ -501,16 +671,13 @@ function updateBots(dt) {
     let tx, ty;
 
     if (threat && threatDist < 130) {
-      // убегаем
       const th = threat.segs[0];
       tx = head.x + (head.x - th.x);
       ty = head.y + (head.y - th.y);
     } else if (food && !wouldCollide(b, food.x, food.y, all)) {
-      // едим (только если рядом нет змей и путь свободен)
       tx = food.x;
       ty = food.y;
     } else {
-      // БЛУЖДАНИЕ — всегда, когда нет еды или рядом змейки
       b.wanderTimer -= dt;
       if (b.wanderTimer <= 0) {
         b.wanderAngle = rand(0, Math.PI * 2);
@@ -526,7 +693,6 @@ function updateBots(dt) {
       }
     }
 
-    // объезд препятствий
     if (wouldCollide(b, tx, ty, all)) {
       const head2 = b.segs[0];
       const baseAng = Math.atan2(ty - head2.y, tx - head2.x);
@@ -678,10 +844,20 @@ function loop(now) {
     camera.zoom += (targetZoom - camera.zoom) * 0.02 * dt;
     document.getElementById('len').textContent = player.segs.length;
     updateLeaderboard();
+
+    // обновляем статистику
+    if (player.segs.length > gameStats.maxLength) gameStats.maxLength = player.segs.length;
+    if (player.score > gameStats.maxScore) gameStats.maxScore = player.score;
+    checkAchievements();
+
     if (player.dead && alive) {
       alive = false;
+      // добавляем время раунда
+      gameStats.totalPlayTime += Math.floor((Date.now() - roundStartTime) / 1000);
+      saveStats();
       const roundScore = player.score;
       saveScore(roundScore);
+      soundDeath();
       document.getElementById('gameover').style.display = 'flex';
       document.getElementById('finalScore').textContent = 'Длина: ' + player.segs.length + ' · Счёт: ' + roundScore;
       document.getElementById('finalRecord').textContent = '🏆 Твой рекорд: ' + personalRecord;
