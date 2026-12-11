@@ -579,7 +579,7 @@ function updateSnake(s, targetX, targetY, wantBoost, dt) {
   }
 }
 
-// ---- СТОЛКНОВЕНИЯ v26 ----
+// ---- СТОЛКНОВЕНИЯ v27 ----
 function checkCollisions(s, allSnakes) {
   if (s.dead) return;
   const head = s.segs[0];
@@ -643,7 +643,7 @@ function eatFood(s) {
   }
 }
 
-// ---- БОТЫ v26: x2 к скиллу, шансы атаки как раньше ----
+// ---- БОТЫ v27: МАКСИМАЛЬНАЯ МОЩНОСТЬ, 50/50 ----
 function updateBots(dt) {
   const all = [player, ...bots];
   for (const b of bots) {
@@ -663,21 +663,21 @@ function updateBots(dt) {
     const head = b.segs[0];
     const speed = BASE_SPEED * dt * 0.95;
 
-    // 1. Кандидаты в цели (в радиусе 600)
+    // 1. Кандидаты (радиус 900 — максимум)
     let candidates = [];
     for (const other of all) {
       if (other === b || other.dead) continue;
       const d = Math.hypot(head.x - other.segs[0].x, head.y - other.segs[0].y);
-      if (d < 600) candidates.push({ snake: other, dist: d });
+      if (d < 900) candidates.push({ snake: other, dist: d });
     }
 
-    // 2. Шансы как раньше: 60% игрок / 40% бот
+    // 2. Шанс 50/50
     let target = null, targetDist = 999999;
     if (candidates.length > 0) {
       const playerCand = candidates.find(c => c.snake === player);
       const botCands = candidates.filter(c => c.snake !== player);
 
-      if (playerCand && Math.random() < 0.6) {
+      if (playerCand && Math.random() < 0.5) {
         target = player; targetDist = playerCand.dist;
       } else if (botCands.length > 0) {
         botCands.sort((a, c) => a.dist - c.dist);
@@ -688,20 +688,20 @@ function updateBots(dt) {
       }
     }
 
-    // 3. Еда — вплотную (20px)
+    // 3. Еда вплотную
     let food = null, foodDist = 999999;
     for (const f of foods) {
       const d = Math.hypot(head.x - f.x, head.y - f.y);
       if (d < 20 && d < foodDist) { foodDist = d; food = f; }
     }
 
-    // 4. РАННЕЕ УКЛОНЕНИЕ x2: 41 направление на 5 дистанциях (30, 60, 90, 120, 150px)
+    // 4. МАКСИМАЛЬНОЕ УКЛОНЕНИЕ: 61 направление, 7 дистанций до 300px
     const baseAng = b.angle;
     const safeAngles = [];
-    for (let i = -20; i <= 20; i++) {
-      const testAng = baseAng + i * 0.15;
+    for (let i = -30; i <= 30; i++) {
+      const testAng = baseAng + i * 0.10;
       let safe = true;
-      for (const dist of [30, 60, 90, 120, 150]) {
+      for (const dist of [40, 80, 120, 160, 200, 250, 300]) {
         const fx = head.x + Math.cos(testAng) * dist;
         const fy = head.y + Math.sin(testAng) * dist;
         if (fx < 100 || fx > WORLD-100 || fy < 100 || fy > WORLD-100) { safe = false; break; }
@@ -709,7 +709,7 @@ function updateBots(dt) {
           if (other === b || other.dead) continue;
           for (let j = 2; j < other.segs.length; j += 2) {
             const seg = other.segs[j];
-            if (Math.hypot(fx - seg.x, fy - seg.y) < 20) { safe = false; break; }
+            if (Math.hypot(fx - seg.x, fy - seg.y) < 32) { safe = false; break; }
           }
           if (!safe) break;
         }
@@ -722,11 +722,11 @@ function updateBots(dt) {
     let chosenAng = b.angle;
     if (safeAngles.length > 0) {
       if (target) {
-        // АГРЕССИВНАЯ АТАКА x2: наперерез на 250px вперёд
+        // МАКСИМАЛЬНАЯ АТАКА: наперерез 500px
         const th = target.segs[0];
         const targetAng = Math.atan2(
-          th.y + Math.sin(target.angle) * 250 - head.y,
-          th.x + Math.cos(target.angle) * 250 - head.x
+          th.y + Math.sin(target.angle) * 500 - head.y,
+          th.x + Math.cos(target.angle) * 500 - head.x
         );
         let best = safeAngles[0], bestDiff = 999;
         for (const a of safeAngles) {
@@ -750,11 +750,11 @@ function updateBots(dt) {
       }
     }
 
-    // 6. Поворот x2 (быстрее)
+    // 6. МАКСИМАЛЬНЫЙ поворот
     let diff = chosenAng - b.angle;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
-    b.angle += Math.max(-0.40 * dt, Math.min(0.40 * dt, diff));
+    b.angle += Math.max(-0.80 * dt, Math.min(0.80 * dt, diff));
 
     // 7. Движение
     const nx = head.x + Math.cos(b.angle) * speed;
