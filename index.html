@@ -643,7 +643,7 @@ function eatFood(s) {
   }
 }
 
-// ---- БОТЫ v28: не повторяют движения, перерезают путь ----
+// ---- БОТЫ v30: атакуют игрока с фланга, не повторяют движения ----
 function updateBots(dt) {
   const all = [player, ...bots];
   for (const b of bots) {
@@ -663,21 +663,21 @@ function updateBots(dt) {
     const head = b.segs[0];
     const speed = BASE_SPEED * dt * 0.95;
 
-    // 1. Кандидаты
+    // 1. Кандидаты в цели
     let candidates = [];
     for (const other of all) {
       if (other === b || other.dead) continue;
       const d = Math.hypot(head.x - other.segs[0].x, head.y - other.segs[0].y);
-      if (d < 900) candidates.push({ snake: other, dist: d });
+      if (d < 700) candidates.push({ snake: other, dist: d });
     }
 
-    // 2. Шанс 50/50
+    // 2. Шанс 60% игрок / 40% бот
     let target = null, targetDist = 999999;
     if (candidates.length > 0) {
       const playerCand = candidates.find(c => c.snake === player);
       const botCands = candidates.filter(c => c.snake !== player);
 
-      if (playerCand && Math.random() < 0.5) {
+      if (playerCand && Math.random() < 0.6) {
         target = player; targetDist = playerCand.dist;
       } else if (botCands.length > 0) {
         botCands.sort((a, c) => a.dist - c.dist);
@@ -695,7 +695,7 @@ function updateBots(dt) {
       if (d < 20 && d < foodDist) { foodDist = d; food = f; }
     }
 
-    // 4. МАКСИМАЛЬНОЕ УКЛОНЕНИЕ: 61 направление, 7 дистанций до 300px
+    // 4. Уклонение от всех (61 направление, 7 дистанций)
     const baseAng = b.angle;
     const safeAngles = [];
     for (let i = -30; i <= 30; i++) {
@@ -722,13 +722,13 @@ function updateBots(dt) {
     let chosenAng = b.angle;
     if (safeAngles.length > 0) {
       if (target) {
-        // ПЕРЕРЕЗАТЬ ПУТЬ, а не ехать следом: целимся в БОК от цели
+        // АТАКА С ФЛАНГА: точка прицеливания — сбоку от головы цели
         const th = target.segs[0];
         // перпендикуляр к курсу цели
-        const sideAng = target.angle + (Math.random() < 0.5 ? Math.PI/2 : -Math.PI/2);
-        // точка в 150px вбок от головы цели
-        const cutX = th.x + Math.cos(sideAng) * 150;
-        const cutY = th.y + Math.sin(sideAng) * 150;
+        const sideAng = target.angle + Math.PI / 2;
+        // точка в 200px вбок от головы цели
+        const cutX = th.x + Math.cos(sideAng) * 200;
+        const cutY = th.y + Math.sin(sideAng) * 200;
         const targetAng = Math.atan2(cutY - head.y, cutX - head.x);
         let best = safeAngles[0], bestDiff = 999;
         for (const a of safeAngles) {
@@ -752,7 +752,7 @@ function updateBots(dt) {
       }
     }
 
-    // 6. МАКСИМАЛЬНЫЙ поворот
+    // 6. Поворот
     let diff = chosenAng - b.angle;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
