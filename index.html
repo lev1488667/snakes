@@ -614,8 +614,76 @@ function eatFood(s) {
   }
 }
 
-// ---- БОТЫ v15: настойчивые, без виляния ----
+// ---- БОТЫ v16: без охоты, без кручения ----
+function updateBots(dt) {
+  const all = [player, ...bots];
+  for (const b of bots) {
+    if (b.dead) {
+      let tries = 0, x, y;
+      do {
+        x = rand(400, WORLD-400);
+        y = rand(400, WORLD-400);
+        tries++;
+      } while (tries < 20 && player && !player.dead &&
+               Math.hypot(player.segs[0].x - x, player.segs[0].y - y) < 700);
+      const nb = makeSnake(x, y, rand(8, 15), b.color, true, randomBotName());
+      Object.assign(b, nb);
+      continue;
+    }
 
+    const head = b.segs[0];
+
+    let food = null, foodDist = 999999;
+    for (const f of foods) {
+      const d = Math.hypot(head.x - f.x, head.y - f.y);
+      if (d < 250 && d < foodDist) { foodDist = d; food = f; }
+    }
+
+    let tx, ty;
+    if (food) {
+      tx = food.x;
+      ty = food.y;
+    } else {
+      b.wanderTimer -= dt;
+      if (b.wanderTimer <= 0) {
+        b.wanderAngle = rand(0, Math.PI * 2);
+        b.wanderTimer = rand(120, 240);
+      }
+      tx = head.x + Math.cos(b.wanderAngle) * 300;
+      ty = head.y + Math.sin(b.wanderAngle) * 300;
+    }
+
+    const desired = Math.atan2(ty - head.y, tx - head.x);
+    let diff = desired - b.angle;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    b.angle += Math.max(-0.04 * dt, Math.min(0.04 * dt, diff));
+
+    const sp = BASE_SPEED * dt * 0.9;
+    const nx = head.x + Math.cos(b.angle) * sp;
+    const ny = head.y + Math.sin(b.angle) * sp;
+
+    if (nx < 30 || nx > WORLD - 30 || ny < 30 || ny > WORLD - 30) {
+      b.angle = Math.atan2(WORLD/2 - head.y, WORLD/2 - head.x);
+      b.wanderAngle = b.angle;
+      b.wanderTimer = 150;
+      continue;
+    }
+
+    head.x = nx;
+    head.y = ny;
+
+    for (let i = 1; i < b.segs.length; i++) {
+      const prev = b.segs[i - 1];
+      const cur = b.segs[i];
+      const dx = cur.x - prev.x;
+      const dy = cur.y - prev.y;
+      const d = Math.hypot(dx, dy) || 1;
+      cur.x = prev.x + (dx / d) * SEG_DIST;
+      cur.y = prev.y + (dy / d) * SEG_DIST;
+    }
+  }
+}
 
 function drawSnake(s) {
   if (s.dead) return;
