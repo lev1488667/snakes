@@ -579,7 +579,7 @@ function updateSnake(s, targetX, targetY, wantBoost, dt) {
   }
 }
 
-// ---- СТОЛКНОВЕНИЯ v22: голова о тело в обе стороны + голова о голову ----
+// ---- СТОЛКНОВЕНИЯ v23 ----
 function checkCollisions(s, allSnakes) {
   if (s.dead) return;
   const head = s.segs[0];
@@ -643,7 +643,7 @@ function eatFood(s) {
   }
 }
 
-// ---- БОТЫ v22: скилловые, предсказывают, уворачиваются, охотятся ----
+// ---- БОТЫ v23: приоритет игроку, сильное уклонение ----
 function updateBots(dt) {
   const all = [player, ...bots];
   for (const b of bots) {
@@ -663,50 +663,62 @@ function updateBots(dt) {
     const head = b.segs[0];
     const speed = BASE_SPEED * dt * 0.95;
 
-    // 1. Агрессивная цель: ближайшая змейка в радиусе 500 (включая игрока)
-    let prey = null, preyDist = 999999;
-    for (const other of all) {
-      if (other === b || other.dead) continue;
-      const d = Math.hypot(head.x - other.segs[0].x, head.y - other.segs[0].y);
-      if (d < 500 && d < preyDist) { prey = other; preyDist = d; }
+    // 1. Приоритетная цель — ИГРОК. Если игрок жив и ближе 600px — атакуем только его.
+    let target = null, targetDist = 999999;
+    if (player && !player.dead) {
+      const dP = Math.hypot(head.x - player.segs[0].x, head.y - player.segs[0].y);
+      if (dP < 600) { target = player; targetDist = dP; }
     }
 
-    // 2. Еда — только вплотную (40px), слабый приоритет
+    // 2. Если игрока нет рядом — ищем других ботов, но только в радиусе 200 (реже атакуют друг друга)
+    if (!target) {
+      for (const other of all) {
+        if (other === b || other.dead || other === player) continue;
+        const d = Math.hypot(head.x - other.segs[0].x, head.y - other.segs[0].y);
+        if (d < 200 && d < targetDist) { target = other; targetDist = d; }
+      }
+    }
+
+    // 3. Еда — только вплотную (30px)
     let food = null, foodDist = 999999;
     for (const f of foods) {
       const d = Math.hypot(head.x - f.x, head.y - f.y);
-      if (d < 40 && d < foodDist) { foodDist = d; food = f; }
+      if (d < 30 && d < foodDist) { foodDist = d; food = f; }
     }
 
-    // 3. Оценка направлений: сканируем веер из 9 углов
-    //    Для каждого — проверяем, безопасно ли ехать (тело в 30px впереди)
-    //    и насколько близко к жертве
+    // 4. Сканируем 13 направлений на безопасность (проверяем на 2 дистанциях: 25 и 50px)
     const baseAng = b.angle;
     const safeAngles = [];
-    for (let i = -4; i <= 4; i++) {
-      const testAng = baseAng + i * 0.35;
-      const fx = head.x + Math.cos(testAng) * 30;
-      const fy = head.y + Math.sin(testAng) * 30;
+    for (let i = -6; i <= 6; i++) {
+      const testAng = baseAng + i * 0.28;
       let safe = true;
-      for (const other of all) {
-        if (other === b || other.dead) continue;
-        for (let j = 2; j < other.segs.length; j += 2) {
-          const seg = other.segs[j];
-          if (Math.hypot(fx - seg.x, fy - seg.y) < 18) { safe = false; break; }
+      for (const dist of [25, 50]) {
+        const fx = head.x + Math.cos(testAng) * dist;
+        const fy = head.y + Math.sin(testAng) * dist;
+        if (fx < 50 || fx > WORLD-50 || fy < 50 || fy > WORLD-50) { safe = false; break; }
+        for (const other of all) {
+          if (other === b || other.dead) continue;
+          for (let j = 2; j < other.segs.length; j += 2) {
+            const seg = other.segs[j];
+            if (Math.hypot(fx - seg.x, fy - seg.y) < 18) { safe = false; break; }
+          }
+          if (!safe) break;
         }
         if (!safe) break;
       }
-      if (fx < 50 || fx > WORLD-50 || fy < 50 || fy > WORLD-50) safe = false;
       if (safe) safeAngles.push(testAng);
     }
 
-    // 4. Выбор направления
+    // 5. Выбор направления
     let chosenAng = b.angle;
     if (safeAngles.length > 0) {
-      if (prey) {
-        // ищем безопасный угол, ближайший к направлению на жертву (наперерез)
-        const ph = prey.segs[0];
-        const targetAng = Math.atan2(ph.y + Math.sin(prey.angle)*60 - head.y, ph.x + Math.cos(prey.angle)*60 - head.x);
+      if (target) {
+        // Атака: целимся наперерез (80px вперёд по курсу цели)
+        const th = target.segs[0];
+        const targetAng = Math.atan2(
+          th.y + Math.sin(target.angle) * 80 - head.y,
+          th.x + Math.cos(target.angle) * 80 - head.x
+        );
         let best = safeAngles[0], bestDiff = 999;
         for (const a of safeAngles) {
           let d = Math.abs(a - targetAng);
@@ -724,19 +736,18 @@ function updateBots(dt) {
         }
         chosenAng = best;
       } else {
-        // едем прямо, если безопасно, иначе первый безопасный
         if (safeAngles.includes(baseAng)) chosenAng = baseAng;
-        else chosenAng = safeAngles[0];
+        else chosenAng = safeAngles[Math.floor(safeAngles.length/2)];
       }
     }
 
-    // 5. Поворот (плавно, но быстро — умеет уклоняться)
+    // 6. Поворот
     let diff = chosenAng - b.angle;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
     b.angle += Math.max(-0.15 * dt, Math.min(0.15 * dt, diff));
 
-    // 6. Движение
+    // 7. Движение
     const nx = head.x + Math.cos(b.angle) * speed;
     const ny = head.y + Math.sin(b.angle) * speed;
 
@@ -748,7 +759,7 @@ function updateBots(dt) {
     head.x = nx;
     head.y = ny;
 
-    // 7. Сегменты
+    // 8. Сегменты
     for (let i = 1; i < b.segs.length; i++) {
       const prev = b.segs[i - 1];
       const cur = b.segs[i];
