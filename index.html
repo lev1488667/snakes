@@ -643,7 +643,7 @@ function eatFood(s) {
   }
 }
 
-// ---- БОТЫ v30: атакуют игрока с фланга, не повторяют движения ----
+// ---- БОТЫ v32: таранят, когда цель близко ----
 function updateBots(dt) {
   const all = [player, ...bots];
   for (const b of bots) {
@@ -663,7 +663,7 @@ function updateBots(dt) {
     const head = b.segs[0];
     const speed = BASE_SPEED * dt * 0.95;
 
-    // 1. Кандидаты в цели
+    // 1. Кандидаты
     let candidates = [];
     for (const other of all) {
       if (other === b || other.dead) continue;
@@ -671,7 +671,7 @@ function updateBots(dt) {
       if (d < 700) candidates.push({ snake: other, dist: d });
     }
 
-    // 2. Шанс 60% игрок / 40% бот
+    // 2. Шанс 60/40
     let target = null, targetDist = 999999;
     if (candidates.length > 0) {
       const playerCand = candidates.find(c => c.snake === player);
@@ -695,13 +695,47 @@ function updateBots(dt) {
       if (d < 20 && d < foodDist) { foodDist = d; food = f; }
     }
 
-    // 4. Уклонение от всех (61 направление, 7 дистанций)
+    // 4. Если цель БЛИЗКО (меньше 250px) — ТАРАН, игнорируем уклонение
+    if (target && targetDist < 250) {
+      // летим прямо на голову цели — таран
+      const th = target.segs[0];
+      const targetAng = Math.atan2(th.y - head.y, th.x - head.x);
+      let diff = targetAng - b.angle;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      // быстрый поворот на таран
+      b.angle += Math.max(-0.30 * dt, Math.min(0.30 * dt, diff));
+
+      const nx = head.x + Math.cos(b.angle) * speed;
+      const ny = head.y + Math.sin(b.angle) * speed;
+
+      if (nx < 30 || nx > WORLD-30 || ny < 30 || ny > WORLD-30) {
+        b.angle = Math.atan2(WORLD/2 - head.y, WORLD/2 - head.x);
+        continue;
+      }
+
+      head.x = nx;
+      head.y = ny;
+
+      for (let i = 1; i < b.segs.length; i++) {
+        const prev = b.segs[i - 1];
+        const cur = b.segs[i];
+        const dx = cur.x - prev.x;
+        const dy = cur.y - prev.y;
+        const d = Math.hypot(dx, dy) || 1;
+        cur.x = prev.x + (dx / d) * SEG_DIST;
+        cur.y = prev.y + (dy / d) * SEG_DIST;
+      }
+      continue;
+    }
+
+    // 5. Если цель далеко — уклонение (31 направление, 5 дистанций)
     const baseAng = b.angle;
     const safeAngles = [];
-    for (let i = -30; i <= 30; i++) {
-      const testAng = baseAng + i * 0.10;
+    for (let i = -15; i <= 15; i++) {
+      const testAng = baseAng + i * 0.15;
       let safe = true;
-      for (const dist of [40, 80, 120, 160, 200, 250, 300]) {
+      for (const dist of [50, 100, 150, 200, 250]) {
         const fx = head.x + Math.cos(testAng) * dist;
         const fy = head.y + Math.sin(testAng) * dist;
         if (fx < 100 || fx > WORLD-100 || fy < 100 || fy > WORLD-100) { safe = false; break; }
@@ -718,15 +752,12 @@ function updateBots(dt) {
       if (safe) safeAngles.push(testAng);
     }
 
-    // 5. Выбор направления
+    // 6. Выбор направления
     let chosenAng = b.angle;
     if (safeAngles.length > 0) {
       if (target) {
-        // АТАКА С ФЛАНГА: точка прицеливания — сбоку от головы цели
         const th = target.segs[0];
-        // перпендикуляр к курсу цели
         const sideAng = target.angle + Math.PI / 2;
-        // точка в 200px вбок от головы цели
         const cutX = th.x + Math.cos(sideAng) * 200;
         const cutY = th.y + Math.sin(sideAng) * 200;
         const targetAng = Math.atan2(cutY - head.y, cutX - head.x);
@@ -752,25 +783,32 @@ function updateBots(dt) {
       }
     }
 
-    // 6. Поворот
-    let diff = chosenAng - b.angle;
+    // 7. Сглаженный поворот
+    if (!b._desiredAngle) b._desiredAngle = b.angle;
+    let targetDiff = chosenAng - b._desiredAngle;
+    while (targetDiff > Math.PI) targetDiff -= Math.PI * 2;
+    while (targetDiff < -Math.PI) targetDiff += Math.PI * 2;
+    b._desiredAngle += Math.max(-0.08 * dt, Math.min(0.08 * dt, targetDiff));
+
+    let diff = b._desiredAngle - b.angle;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
-    b.angle += Math.max(-0.80 * dt, Math.min(0.80 * dt, diff));
+    b.angle += Math.max(-0.08 * dt, Math.min(0.08 * dt, diff));
 
-    // 7. Движение
+    // 8. Движение
     const nx = head.x + Math.cos(b.angle) * speed;
     const ny = head.y + Math.sin(b.angle) * speed;
 
     if (nx < 30 || nx > WORLD-30 || ny < 30 || ny > WORLD-30) {
       b.angle = Math.atan2(WORLD/2 - head.y, WORLD/2 - head.x);
+      b._desiredAngle = b.angle;
       continue;
     }
 
     head.x = nx;
     head.y = ny;
 
-    // 8. Сегменты
+    // 9. Сегменты
     for (let i = 1; i < b.segs.length; i++) {
       const prev = b.segs[i - 1];
       const cur = b.segs[i];
@@ -782,7 +820,6 @@ function updateBots(dt) {
     }
   }
 }
-
 function drawSnake(s) {
   if (s.dead) return;
   const head = s.segs[0];
