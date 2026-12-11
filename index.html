@@ -43,8 +43,8 @@ resize();
 
 const WORLD = 3000;
 const SEG_DIST = 10;
-const BASE_SPEED = 2.4;
-const BOOST_SPEED = 4.4;
+const BASE_SPEED = 2.8;
+const BOOST_SPEED = 5.0;
 const START_LEN = 12;
 const FOOD_COUNT = 900;
 const BOT_COUNT = 8;
@@ -195,7 +195,7 @@ function wouldCollide(b, tx, ty, all) {
   return false;
 }
 
-function updateBots() {
+function updateBots(dt) {
   const all = [player, ...bots];
   for (const b of bots) {
     if (b.dead) {
@@ -270,7 +270,7 @@ function updateBots() {
       }
     }
 
-    updateSnake(b, tx, ty, false, 1);
+    updateSnake(b, tx, ty, false, dt);
   }
 }
 
@@ -364,7 +364,7 @@ function loop(now) {
     const worldMouseX = camera.x + (mouse.x - W/2) / camera.zoom;
     const worldMouseY = camera.y + (mouse.y - H/2) / camera.zoom;
     updateSnake(player, worldMouseX, worldMouseY, boosting, dt);
-    updateBots();
+    updateBots(dt);
     const all = [player, ...bots];
     for (const s of all) { checkCollisions(s, all); eatFood(s); }
     camera.x += (player.segs[0].x - camera.x) * 0.1 * dt;
@@ -403,4 +403,3 @@ requestAnimationFrame(loop);
 </script>
 </body>
 </html>
-  
