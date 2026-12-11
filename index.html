@@ -641,6 +641,7 @@ function wouldCollide(b, tx, ty, all) {
   return false;
 }
 
+// ---- БОТЫ v4: с телепортом при застревании ----
 function updateBots(dt) {
   const all = [player, ...bots];
   for (const b of bots) {
@@ -654,15 +655,43 @@ function updateBots(dt) {
 
     const head = b.segs[0];
 
+    // ---- АНТИЗАСТРЕВАНИЕ: если голова почти не двигалась 1.5 сек — телепорт ----
+    if (!b._lastPos) b._lastPos = { x: head.x, y: head.y };
+    if (!b._stuckTime) b._stuckTime = 0;
+    const moved = Math.hypot(head.x - b._lastPos.x, head.y - b._lastPos.y);
+    if (moved < 5) {
+      b._stuckTime += dt;
+    } else {
+      b._stuckTime = 0;
+      b._lastPos = { x: head.x, y: head.y };
+    }
+    if (b._stuckTime > 90) { // 90 кадров ≈ 1.5 сек при 60fps
+      // телепорт в случайную точку, подальше от других
+      let tries = 0;
+      let newX, newY;
+      do {
+        newX = rand(300, WORLD-300);
+        newY = rand(300, WORLD-300);
+        tries++;
+      } while (tries < 10 && all.some(o => o !== b && !o.dead && Math.hypot(o.segs[0].x - newX, o.segs[0].y - newY) < 200));
+      // переносим всю змейку
+      const dx = newX - head.x;
+      const dy = newY - head.y;
+      for (const seg of b.segs) { seg.x += dx; seg.y += dy; }
+      b.angle = rand(0, Math.PI * 2);
+      b._stuckTime = 0;
+      b._lastPos = { x: newX, y: newY };
+      continue;
+    }
+
+    // ---- Обычная логика ----
     let danger = null, dangerDist = 999999;
     for (const other of all) {
       if (other === b || other.dead) continue;
       for (let i = 2; i < other.segs.length; i += 3) {
         const seg = other.segs[i];
         const d = Math.hypot(head.x - seg.x, head.y - seg.y);
-        if (d < 80 && d < dangerDist) {
-          danger = seg; dangerDist = d;
-        }
+        if (d < 80 && d < dangerDist) { danger = seg; dangerDist = d; }
       }
     }
 
@@ -744,6 +773,7 @@ function updateBots(dt) {
 
     updateSnake(b, tx, ty, false, dt);
   }
+}
 }
 
 function drawSnake(s) {
