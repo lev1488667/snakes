@@ -673,6 +673,35 @@ function findSafeSpawn(b) {
   return { x: rand(300, WORLD-300), y: rand(300, WORLD-300) };
 }
 
+// ---- БОТЫ v8: не исчезают рядом с игроком ----
+function findSafeSpawn(b) {
+  for (let tries = 0; tries < 20; tries++) {
+    const x = rand(300, WORLD-300);
+    const y = rand(300, WORLD-300);
+    if (player && !player.dead) {
+      const dPlayer = Math.hypot(player.segs[0].x - x, player.segs[0].y - y);
+      if (dPlayer < 600) continue;
+    }
+    let ok = true;
+    for (const other of bots) {
+      if (other === b || other.dead) continue;
+      const d = Math.hypot(other.segs[0].x - x, other.segs[0].y - y);
+      if (d < 200) { ok = false; break; }
+    }
+    if (ok) return { x, y };
+  }
+  for (let tries = 0; tries < 20; tries++) {
+    const x = rand(300, WORLD-300);
+    const y = rand(300, WORLD-300);
+    if (player && !player.dead) {
+      const dPlayer = Math.hypot(player.segs[0].x - x, player.segs[0].y - y);
+      if (dPlayer < 400) continue;
+    }
+    return { x, y };
+  }
+  return { x: rand(300, WORLD-300), y: rand(300, WORLD-300) };
+}
+
 function updateBots(dt) {
   const all = [player, ...bots];
   for (const b of bots) {
@@ -688,12 +717,19 @@ function updateBots(dt) {
 
     const head = b.segs[0];
 
-    // ---- АНТИ-КРУЧЕНИЕ: если за 1.5 сек не отъехал на 120px — телепорт ----
+    // проверяем, рядом ли игрок
+    let playerNear = false;
+    if (player && !player.dead) {
+      const dP = Math.hypot(head.x - player.segs[0].x, head.y - player.segs[0].y);
+      if (dP < 500) playerNear = true;
+    }
+
+    // ---- АНТИ-КРУЧЕНИЕ: 3 сек, только если игрок далеко ----
     if (!b._history) b._history = [];
     b._history.push({ x: head.x, y: head.y });
-    if (b._history.length > 90) b._history.shift(); // 1.5 сек
+    if (b._history.length > 180) b._history.shift(); // 3 сек
 
-    if (b._history.length >= 90) {
+    if (b._history.length >= 180 && !playerNear) {
       const old = b._history[0];
       const dist = Math.hypot(head.x - old.x, head.y - old.y);
       if (dist < 120) {
@@ -734,7 +770,6 @@ function updateBots(dt) {
       tx = food.x;
       ty = food.y;
     } else {
-      // блуждание: реже меняем угол (раз в 3-6 сек)
       b.wanderTimer -= dt;
       if (b.wanderTimer <= 0) {
         b.wanderAngle += rand(-0.6, 0.6);
