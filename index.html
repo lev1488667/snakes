@@ -617,7 +617,7 @@ function eatFood(s) {
   }
 }
 
-// ---- БОТЫ v19: агрессивные, без еды, с уклонением ----
+// ---- БОТЫ v20: очень агрессивные, слабая реакция на еду, уклонение ----
 function updateBots(dt) {
   const all = [player, ...bots];
   for (const b of bots) {
@@ -636,98 +636,90 @@ function updateBots(dt) {
 
     const head = b.segs[0];
 
-    // 1. Ищем жертву: любую змейку меньше нас в радиусе 300
+    // 1. АГРО: ищем ЛЮБУЮ змейку (даже крупнее) в радиусе 400
     let prey = null, preyDist = 999999;
     for (const other of all) {
       if (other === b || other.dead) continue;
-      if (other.segs.length < b.segs.length * 0.95) {
-        const d = Math.hypot(head.x - other.segs[0].x, head.y - other.segs[0].y);
-        if (d < 300 && d < preyDist) { prey = other; preyDist = d; }
-      }
+      const d = Math.hypot(head.x - other.segs[0].x, head.y - other.segs[0].y);
+      if (d < 400 && d < preyDist) { prey = other; preyDist = d; }
     }
 
-    // 2. Ищем угрозу: кто-то крупнее нас в радиусе 180
+    // 2. УГРОЗА: кто-то значительно крупнее (в 1.5 раза) и вплотную (100px)
     let threat = null, threatDist = 999999;
     for (const other of all) {
       if (other === b || other.dead) continue;
-      if (other.segs.length > b.segs.length * 1.05) {
+      if (other.segs.length > b.segs.length * 1.5) {
         const d = Math.hypot(head.x - other.segs[0].x, head.y - other.segs[0].y);
-        if (d < 180 && d < threatDist) { threat = other; threatDist = d; }
+        if (d < 100 && d < threatDist) { threat = other; threatDist = d; }
       }
     }
 
-    // 3. Проверка: не врежемся ли мы, если поедем прямо
+    // 3. ЕДА: замечаем, но только если очень близко (80px) — слабая реакция
+    let food = null, foodDist = 999999;
+    for (const f of foods) {
+      const d = Math.hypot(head.x - f.x, head.y - f.y);
+      if (d < 80 && d < foodDist) { foodDist = d; food = f; }
+    }
+
+    // 4. Проверка: не врежемся ли мы, если поедем прямо (30px вперёд)
     let dangerAhead = false;
+    let nearestSeg = null, nearestSegDist = 999999;
     for (const other of all) {
       if (other === b || other.dead) continue;
       for (let i = 2; i < other.segs.length; i += 2) {
         const seg = other.segs[i];
-        // смотрим на 50 пикселей вперёд по текущему углу
-        const fx = head.x + Math.cos(b.angle) * 50;
-        const fy = head.y + Math.sin(b.angle) * 50;
-        if (Math.hypot(fx - seg.x, fy - seg.y) < 25) {
-          dangerAhead = true;
-          break;
-        }
+        const fx = head.x + Math.cos(b.angle) * 30;
+        const fy = head.y + Math.sin(b.angle) * 30;
+        const dAhead = Math.hypot(fx - seg.x, fy - seg.y);
+        if (dAhead < 20) dangerAhead = true;
+        const d = Math.hypot(head.x - seg.x, head.y - seg.y);
+        if (d < 100 && d < nearestSegDist) { nearestSeg = seg; nearestSegDist = d; }
       }
-      if (dangerAhead) break;
     }
 
-    // 4. Выбор цели
+    // 5. Цель
     let tx, ty;
     if (threat) {
-      // убегаем от крупного
+      // убегаем только от реально крупных и вплотную
       const th = threat.segs[0];
       tx = head.x + (head.x - th.x) * 2;
       ty = head.y + (head.y - th.y) * 2;
     } else if (prey) {
-      // АГРО: летим наперерез жертве
+      // АГРО: летим наперерез ЛЮБОЙ змейке, даже крупной
       const ph = prey.segs[0];
-      tx = ph.x + Math.cos(prey.angle) * 50;
-      ty = ph.y + Math.sin(prey.angle) * 50;
+      tx = ph.x + Math.cos(prey.angle) * 60;
+      ty = ph.y + Math.sin(prey.angle) * 60;
+    } else if (food) {
+      // еда — слабый приоритет, только если никого нет
+      tx = food.x;
+      ty = food.y;
     } else {
-      // нет цели — едем прямо
+      // никого нет — едем прямо
       tx = head.x + Math.cos(b.angle) * 300;
       ty = head.y + Math.sin(b.angle) * 300;
     }
 
-    // 5. УКЛОНЕНИЕ: если впереди опасно, резко уходим в сторону
-    if (dangerAhead) {
-      // поворачиваем на 90° в сторону, противоположную ближайшему телу
-      let nearestSeg = null, nearestDist = 999999;
-      for (const other of all) {
-        if (other === b || other.dead) continue;
-        for (let i = 2; i < other.segs.length; i += 3) {
-          const seg = other.segs[i];
-          const d = Math.hypot(head.x - seg.x, head.y - seg.y);
-          if (d < 100 && d < nearestDist) {
-            nearestSeg = seg; nearestDist = d;
-          }
-        }
-      }
-      if (nearestSeg) {
-        // уходим в сторону, противоположную nearestSeg
-        const awayAng = Math.atan2(head.y - nearestSeg.y, head.x - nearestSeg.x);
-        tx = head.x + Math.cos(awayAng) * 200;
-        ty = head.y + Math.sin(awayAng) * 200;
-      }
+    // 6. УКЛОНЕНИЕ: если впереди опасно — резко уходим в сторону
+    if (dangerAhead && nearestSeg) {
+      const awayAng = Math.atan2(head.y - nearestSeg.y, head.x - nearestSeg.x);
+      tx = head.x + Math.cos(awayAng) * 200;
+      ty = head.y + Math.sin(awayAng) * 200;
     }
 
-    // 6. Плавный поворот (но быстрее, чем раньше — чтобы уклоняться)
+    // 7. Поворот (быстрый, чтобы успевать уклоняться)
     const desired = Math.atan2(ty - head.y, tx - head.x);
     let diff = desired - b.angle;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
-    // чем опаснее — тем быстрее поворот
-    const turnSpeed = dangerAhead ? 0.15 : 0.06;
+    const turnSpeed = dangerAhead ? 0.15 : 0.08;
     b.angle += Math.max(-turnSpeed * dt, Math.min(turnSpeed * dt, diff));
 
-    // 7. Движение
-    const sp = BASE_SPEED * dt * 0.9;
+    // 8. Движение
+    const sp = BASE_SPEED * dt * 0.95;
     const nx = head.x + Math.cos(b.angle) * sp;
     const ny = head.y + Math.sin(b.angle) * sp;
 
-    // 8. Граница — разворот
+    // 9. Граница
     if (nx < 40 || nx > WORLD - 40 || ny < 40 || ny > WORLD - 40) {
       b.angle = Math.atan2(WORLD/2 - head.y, WORLD/2 - head.x);
       continue;
@@ -736,7 +728,7 @@ function updateBots(dt) {
     head.x = nx;
     head.y = ny;
 
-    // 9. Сегменты
+    // 10. Сегменты
     for (let i = 1; i < b.segs.length; i++) {
       const prev = b.segs[i - 1];
       const cur = b.segs[i];
@@ -748,7 +740,6 @@ function updateBots(dt) {
     }
   }
 }
-
 function drawSnake(s) {
   if (s.dead) return;
   const head = s.segs[0];
