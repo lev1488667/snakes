@@ -42,13 +42,13 @@ window.addEventListener('resize', resize);
 resize();
 
 const WORLD = 3000;
-const SEG_DIST = 10;         // жёсткая дистанция между сегментами — тело вытягивается
+const SEG_DIST = 10;
 const BASE_SPEED = 2.4;
 const BOOST_SPEED = 4.4;
 const START_LEN = 12;
 const FOOD_COUNT = 900;
 const BOT_COUNT = 8;
-const FOOD_GROWTH = 4;
+const FOOD_GROWTH = 2;
 
 let player, bots, foods, camera, mouse, boosting, alive;
 
@@ -92,19 +92,15 @@ boostBtn.addEventListener('touchend', e => { e.preventDefault(); boosting = fals
 boostBtn.addEventListener('mousedown', () => boosting = true);
 boostBtn.addEventListener('mouseup', () => boosting = false);
 
-// ---- ДВИЖЕНИЕ: каждый сегмент жёстко держит SEG_DIST от предыдущего ----
 function updateSnake(s, targetX, targetY, wantBoost) {
   if (s.dead) return;
   const head = s.segs[0];
-
-  // поворот головы
   const desired = Math.atan2(targetY - head.y, targetX - head.x);
   let diff = desired - s.angle;
   while (diff > Math.PI) diff -= Math.PI * 2;
   while (diff < -Math.PI) diff += Math.PI * 2;
   s.angle += Math.max(-0.12, Math.min(0.12, diff));
 
-  // ускорение
   s.boost = wantBoost && s.segs.length > START_LEN + 5;
   if (s.boost && Math.random() < 0.3) {
     s.segs.pop();
@@ -115,21 +111,17 @@ function updateSnake(s, targetX, targetY, wantBoost) {
   const nx = head.x + Math.cos(s.angle) * sp;
   const ny = head.y + Math.sin(s.angle) * sp;
 
-  // красная граница
   if (nx < 0 || nx > WORLD || ny < 0 || ny > WORLD) { s.dead = true; return; }
 
-  // голова двигается напрямую
   head.x = nx;
   head.y = ny;
 
-  // каждый следующий сегмент ставим на SEG_DIST от предыдущего (жёсткая цепь)
   for (let i = 1; i < s.segs.length; i++) {
     const prev = s.segs[i - 1];
     const cur = s.segs[i];
     const dx = cur.x - prev.x;
     const dy = cur.y - prev.y;
     const d = Math.hypot(dx, dy) || 1;
-    // ставим сегмент ровно на SEG_DIST от предыдущего
     cur.x = prev.x + (dx / d) * SEG_DIST;
     cur.y = prev.y + (dy / d) * SEG_DIST;
   }
@@ -158,7 +150,6 @@ function eatFood(s) {
     const f = foods[i];
     if (Math.hypot(head.x - f.x, head.y - f.y) < 14) {
       foods.splice(i, 1);
-      // добавляем сегменты в хвост — цепь вытянется автоматически
       for (let g = 0; g < FOOD_GROWTH; g++) {
         const tail = s.segs[s.segs.length - 1];
         s.segs.push({ x: tail.x, y: tail.y });
@@ -169,7 +160,31 @@ function eatFood(s) {
   }
 }
 
+// ---- УМНЫЕ БОТЫ ----
+
+// проверяет, не врежется ли бот в тело другой змейки, если поедет в точку (tx, ty)
+function wouldCollide(b, tx, ty, all) {
+  const head = b.segs[0];
+  const ang = Math.atan2(ty - head.y, tx - head.x);
+  // смотрим на 60 пикселей вперёд
+  for (let step = 10; step <= 60; step += 10) {
+    const px = head.x + Math.cos(ang) * step;
+    const py = head.y + Math.sin(ang) * step;
+    for (const other of all) {
+      if (other === b || other.dead) continue;
+      for (let i = 2; i < other.segs.length; i += 2) {
+        const seg = other.segs[i];
+        if (Math.hypot(px - seg.x, py - seg.y) < 14) return true;
+      }
+    }
+    // граница
+    if (px < 20 || px > WORLD - 20 || py < 20 || py > WORLD - 20) return true;
+  }
+  return false;
+}
+
 function updateBots() {
+  const all = [player, ...bots];
   for (const b of bots) {
     if (b.dead) {
       if (Math.random() < 0.005) {
@@ -178,45 +193,104 @@ function updateBots() {
       }
       continue;
     }
-    let nearest = null, nd = 999999;
+
+    const head = b.segs[0];
+
+    // 1. Ищем ближайшую еду
+    let food = null, foodDist = 999999;
     for (const f of foods) {
-      const d = Math.hypot(b.segs[0].x - f.x, b.segs[0].y - f.y);
-      if (d < nd) { nd = d; nearest = f; }
+      const d = Math.hypot(head.x - f.x, head.y - f.y);
+      if (d < foodDist) { foodDist = d; food = f; }
     }
-    const ph = player.segs[0];
-    const distToPlayer = Math.hypot(b.segs[0].x - ph.x, b.segs[0].y - ph.y);
-    if (distToPlayer < 120 && !player.dead) {
-      updateSnake(b, b.segs[0].x + (b.segs[0].x - ph.x), b.segs[0].y + (b.segs[0].y - ph.y), false);
-    } else if (nearest) {
-      updateSnake(b, nearest.x, nearest.y, false);
+
+    // 2. Ищем угрозу: чужую голову, которая близко и крупнее
+    let threat = null, threatDist = 999999;
+    for (const other of all) {
+      if (other === b || other.dead) continue;
+      const oh = other.segs[0];
+      const d = Math.hypot(head.x - oh.x, head.y - oh.y);
+      if (d < 150 && other.segs.length > b.segs.length * 0.8 && d < threatDist) {
+        threat = other; threatDist = d;
+      }
     }
+
+    // 3. Ищем жертву: змейку меньше нас, чтобы подрезать
+    let prey = null, preyDist = 999999;
+    for (const other of all) {
+      if (other === b || other.dead) continue;
+      if (other.segs.length < b.segs.length * 0.7) {
+        const oh = other.segs[0];
+        const d = Math.hypot(head.x - oh.x, head.y - oh.y);
+        if (d < 250 && d < preyDist) { prey = other; preyDist = d; }
+      }
+    }
+
+    let tx, ty;
+
+    if (threat && threatDist < 140) {
+      // УБЕГАЕМ: в сторону от угрозы
+      const th = threat.segs[0];
+      tx = head.x + (head.x - th.x);
+      ty = head.y + (head.y - th.y);
+    } else if (prey && preyDist < 200 && b.segs.length > 15) {
+      // ОХОТИМСЯ: летим наперерез жертве
+      const ph = prey.segs[0];
+      tx = ph.x + Math.cos(prey.angle) * 40;
+      ty = ph.y + Math.sin(prey.angle) * 40;
+    } else if (food) {
+      // ЕДИМ: к ближайшей еде
+      tx = food.x;
+      ty = food.y;
+    } else {
+      // БЛУЖДАЕМ: к центру
+      tx = WORLD / 2;
+      ty = WORLD / 2;
+    }
+
+    // 4. Антистолкновение: если путь опасен — пробуем объехать
+    if (wouldCollide(b, tx, ty, all)) {
+      const head2 = b.segs[0];
+      // пробуем отклониться влево/вправо
+      const baseAng = Math.atan2(ty - head2.y, tx - head2.x);
+      let found = false;
+      for (const offset of [0.6, -0.6, 1.2, -1.2, 1.8, -1.8]) {
+        const tryAng = baseAng + offset;
+        const tryX = head2.x + Math.cos(tryAng) * 50;
+        const tryY = head2.y + Math.sin(tryAng) * 50;
+        if (!wouldCollide(b, tryX, tryY, all)) {
+          tx = tryX; ty = tryY; found = true; break;
+        }
+      }
+      if (!found) {
+        // всё плохо — разворот
+        tx = head2.x - Math.cos(b.angle) * 60;
+        ty = head2.y - Math.sin(b.angle) * 60;
+      }
+    }
+
+    // боты иногда бустят, если гонятся за жертвой
+    const wantBoost = !!(prey && preyDist < 120 && b.segs.length > 20);
+    updateSnake(b, tx, ty, wantBoost);
   }
 }
 
 function drawSnake(s) {
   if (s.dead) return;
   const head = s.segs[0];
-  // тело: радиус плавно уменьшается, но не сильно
   for (let i = s.segs.length - 1; i >= 1; i--) {
     const seg = s.segs[i];
     const r = Math.max(6, 11 - i * 0.02);
     ctx.beginPath();
     ctx.arc(seg.x, seg.y, r, 0, Math.PI * 2);
     ctx.fillStyle = s.color;
-    ctx.shadowColor = s.color;
-    ctx.shadowBlur = s.boost ? 20 : 6;
     ctx.fill();
   }
-  ctx.shadowBlur = 0;
-  // голова крупнее
   ctx.beginPath();
   ctx.arc(head.x, head.y, 13, 0, Math.PI * 2);
   ctx.fillStyle = s.color;
-  ctx.shadowColor = s.color;
-  ctx.shadowBlur = s.boost ? 25 : 12;
+  if (s.boost) { ctx.shadowColor = s.color; ctx.shadowBlur = 15; }
   ctx.fill();
   ctx.shadowBlur = 0;
-  // глаза
   const eyeOff = 6;
   const perp = s.angle + Math.PI/2;
   for (const side of [-1, 1]) {
@@ -236,22 +310,20 @@ function drawSnake(s) {
 function drawFood() {
   for (const f of foods) {
     ctx.beginPath();
+    ctx.arc(f.x, f.y, f.r * 1.8, 0, Math.PI * 2);
+    ctx.fillStyle = `hsla(${f.hue}, 80%, 60%, 0.25)`;
+    ctx.fill();
+    ctx.beginPath();
     ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
     ctx.fillStyle = `hsl(${f.hue}, 80%, 60%)`;
-    ctx.shadowColor = ctx.fillStyle;
-    ctx.shadowBlur = 12;
     ctx.fill();
   }
-  ctx.shadowBlur = 0;
 }
 
 function drawBorder() {
   ctx.strokeStyle = '#ff2e4d';
   ctx.lineWidth = 8;
-  ctx.shadowColor = '#ff2e4d';
-  ctx.shadowBlur = 20;
   ctx.strokeRect(0, 0, WORLD, WORLD);
-  ctx.shadowBlur = 0;
 }
 
 function drawGrid() {
