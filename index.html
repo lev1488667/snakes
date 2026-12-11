@@ -14,35 +14,19 @@
   #boostBtn { position: fixed; bottom: 30px; right: 30px; width: 80px; height: 80px; border-radius: 50%; background: #e94560cc; border: 3px solid #fff; color: #fff; font-size: 14px; font-weight: bold; display: none; align-items: center; justify-content: center; touch-action: none; z-index: 5; }
   #boostBtn:active { background: #ff6b81; transform: scale(0.95); }
 
-  /* Нижние кнопки навигации */
-  #bottomNav {
-    position: fixed; bottom: 30px; left: 30px;
-    display: flex; flex-direction: column; gap: 12px; z-index: 15;
-  }
-  .navBtn {
-    width: 80px; height: 80px; border-radius: 50%;
-    border: 3px solid #fff; color: #fff; font-size: 14px; font-weight: bold;
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    cursor: pointer; gap: 2px;
-  }
+  #bottomNav { position: fixed; bottom: 30px; left: 30px; display: flex; flex-direction: column; gap: 12px; z-index: 15; }
+  .navBtn { width: 80px; height: 80px; border-radius: 50%; border: 3px solid #fff; color: #fff; font-size: 14px; font-weight: bold; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; gap: 2px; }
   .navBtn:active { transform: scale(0.95); }
   #profileNavBtn { background: #5bc0ebcc; }
   #playNavBtn { background: #4ecca3cc; }
   .navBtn span:first-child { font-size: 26px; line-height: 1; }
   .navBtn span:last-child { font-size: 11px; }
 
-  /* Экраны меню */
-  .screen {
-    position: fixed; inset: 0; background: #0a0a12f2;
-    z-index: 30; display: none; flex-direction: column;
-    align-items: center; justify-content: center; color: #fff;
-    padding: 20px; overflow-y: auto;
-  }
+  .screen { position: fixed; inset: 0; background: #0a0a12f2; z-index: 30; display: none; flex-direction: column; align-items: center; justify-content: center; color: #fff; padding: 20px; overflow-y: auto; }
   .screen.active { display: flex; }
   .screen h1 { font-size: 42px; margin-bottom: 20px; color: #4ecca3; }
   .screen h2 { font-size: 28px; margin-bottom: 16px; color: #5bc0eb; }
 
-  /* Профиль */
   #avatarPreview { width: 120px; height: 120px; border-radius: 50%; background: #1a1a2e; border: 3px solid #5bc0eb; margin-bottom: 16px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
   #avatarPreview img { width: 100%; height: 100%; object-fit: cover; }
   #avatarPreview span { font-size: 48px; color: #555; }
@@ -56,7 +40,6 @@
 
   #profileRecord { font-size: 20px; color: #4ecca3; margin: 12px 0; }
 
-  /* Экран «Играть» */
   #playScreen .record { font-size: 24px; color: #4ecca3; margin-bottom: 20px; }
   #allTimeList { list-style: none; padding: 0; margin: 0 0 20px 0; text-align: left; max-height: 300px; overflow-y: auto; width: 100%; max-width: 400px; }
   #allTimeList li { font-size: 18px; margin-bottom: 10px; display: flex; align-items: center; gap: 10px; padding: 8px; background: #1a1a2e; border-radius: 8px; }
@@ -65,7 +48,6 @@
   #allTimeList li .rank { color: #fde74c; font-weight: bold; min-width: 28px; }
   #startGameBtn { background: #4ecca3; color: #fff; border: 0; padding: 16px 50px; border-radius: 12px; font-size: 22px; cursor: pointer; margin-top: 10px; }
 
-  /* Скины */
   #skinMenu { position: fixed; inset: 0; background: #000d; z-index: 35; display: none; flex-direction: column; align-items: center; padding: 20px; overflow-y: auto; }
   #skinMenu.active { display: flex; }
   #skinMenu h2 { color: #fff; margin-bottom: 16px; font-size: 24px; }
@@ -76,7 +58,6 @@
   .skinCard span { color: #ccc; font-size: 12px; }
   #closeSkin { margin-top: 20px; background: #e94560; color: #fff; border: 0; padding: 12px 30px; border-radius: 8px; font-size: 16px; cursor: pointer; }
 
-  /* Gameover */
   #gameover { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; background: #000a; color: #fff; text-align: center; z-index: 10; }
   #gameover h1 { font-size: 42px; margin-bottom: 12px; }
   #gameover p { font-size: 20px; margin-bottom: 8px; color: #aaa; }
@@ -93,13 +74,11 @@
 <div id="hint">Мышь / палец — поворот · ЛКМ / пробел — ускорение</div>
 <button id="boostBtn">BOOST</button>
 
-<!-- Нижние кнопки -->
 <div id="bottomNav">
   <button class="navBtn" id="profileNavBtn"><span>👤</span><span>Профиль</span></button>
   <button class="navBtn" id="playNavBtn"><span>🎮</span><span>Играть</span></button>
 </div>
 
-<!-- Экран профиля -->
 <div class="screen" id="profileScreen">
   <h1>👤 Профиль</h1>
   <div id="avatarPreview"><span>?</span></div>
@@ -114,7 +93,6 @@
   </div>
 </div>
 
-<!-- Экран «Играть» -->
 <div class="screen" id="playScreen">
   <h1>🎮 Играть</h1>
   <div class="record" id="playRecord">🏆 Твой рекорд: 0</div>
@@ -124,14 +102,12 @@
   <button class="btn btn-red" id="closePlay" style="margin-top:14px;">Закрыть</button>
 </div>
 
-<!-- Скины -->
 <div id="skinMenu">
   <h2>Выбери скин</h2>
   <div id="skinList"></div>
   <button id="closeSkin">Закрыть</button>
 </div>
 
-<!-- Gameover -->
 <div id="gameover">
   <h1>Ты взорвался</h1>
   <p id="finalScore"></p>
@@ -236,7 +212,6 @@ function init() {
   document.getElementById('bottomNav').style.display = 'none';
 }
 
-// ---- Управление ----
 canvas.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; });
 canvas.addEventListener('mousedown', () => boosting = true);
 canvas.addEventListener('mouseup', () => boosting = false);
@@ -251,7 +226,6 @@ boostBtn.addEventListener('touchend', e => { e.preventDefault(); boosting = fals
 boostBtn.addEventListener('mousedown', () => boosting = true);
 boostBtn.addEventListener('mouseup', () => boosting = false);
 
-// ---- Экраны ----
 function hideAllScreens() {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   document.getElementById('skinMenu').classList.remove('active');
@@ -264,7 +238,7 @@ function showScreen(id) {
 }
 
 document.getElementById('profileNavBtn').onclick = () => {
-  if (alive && player) return; // не открывать во время игры
+  if (alive && player) return;
   document.getElementById('profileNick').value = playerName;
   document.getElementById('profileRecord').textContent = '🏆 Рекорд: ' + personalRecord;
   updateAvatarPreview();
@@ -281,7 +255,6 @@ document.getElementById('playNavBtn').onclick = () => {
 document.getElementById('closeProfile').onclick = () => showScreen('playScreen');
 document.getElementById('closePlay').onclick = () => { hideAllScreens(); document.getElementById('bottomNav').style.display = 'none'; };
 
-// ---- Профиль ----
 function updateAvatarPreview() {
   const prev = document.getElementById('avatarPreview');
   if (playerAvatar) {
@@ -323,11 +296,8 @@ document.getElementById('saveProfile').onclick = () => {
   alert('Профиль сохранён!');
 };
 
-document.getElementById('openSkinFromProfile').onclick = () => {
-  openSkinMenu();
-};
+document.getElementById('openSkinFromProfile').onclick = () => { openSkinMenu(); };
 
-// ---- Скины ----
 function openSkinMenu() {
   const list = document.getElementById('skinList');
   list.innerHTML = '';
@@ -356,11 +326,8 @@ function openSkinMenu() {
   });
   document.getElementById('skinMenu').classList.add('active');
 }
-document.getElementById('closeSkin').onclick = () => {
-  document.getElementById('skinMenu').classList.remove('active');
-};
+document.getElementById('closeSkin').onclick = () => { document.getElementById('skinMenu').classList.remove('active'); };
 
-// ---- Таблица лидеров ----
 function renderAllTime() {
   const list = document.getElementById('allTimeList');
   list.innerHTML = '';
@@ -387,7 +354,6 @@ function saveScore(score) {
   localStorage.setItem('snake_alltime', JSON.stringify(allTimeScores));
 }
 
-// ---- Старт игры ----
 document.getElementById('startGameBtn').onclick = () => {
   if (!playerName) {
     alert('Сначала введи ник в профиле!');
@@ -397,7 +363,6 @@ document.getElementById('startGameBtn').onclick = () => {
   init();
 };
 
-// ---- Игровая логика ----
 function getSpeed(s) {
   const lenFactor = Math.max(0.45, 1 - (s.segs.length - START_LEN) * 0.004);
   const base = s.boost ? BOOST_SPEED : BASE_SPEED;
@@ -490,6 +455,7 @@ function wouldCollide(b, tx, ty, all) {
   return false;
 }
 
+// ---- ИСПРАВЛЕННЫЕ БОТЫ ----
 function updateBots(dt) {
   const all = [player, ...bots];
   for (const b of bots) {
@@ -503,64 +469,81 @@ function updateBots(dt) {
 
     const head = b.segs[0];
 
-    let food = null, foodDist = 999999;
-    for (const f of foods) {
-      const d = Math.hypot(head.x - f.x, head.y - f.y);
-      if (d < 250 && d < foodDist) { foodDist = d; food = f; }
+    // 1. Есть ли рядом другие змейки (в радиусе 200)?
+    let nearbySnake = false;
+    for (const other of all) {
+      if (other === b || other.dead) continue;
+      const oh = other.segs[0];
+      const d = Math.hypot(head.x - oh.x, head.y - oh.y);
+      if (d < 200) { nearbySnake = true; break; }
     }
 
+    // 2. Если рядом змейки — НЕ идём к еде, только блуждаем
+    let food = null, foodDist = 999999;
+    if (!nearbySnake) {
+      for (const f of foods) {
+        const d = Math.hypot(head.x - f.x, head.y - f.y);
+        if (d < 200 && d < foodDist) { foodDist = d; food = f; }
+      }
+    }
+
+    // 3. Угроза (крупнее нас и близко)
     let threat = null, threatDist = 999999;
     for (const other of all) {
       if (other === b || other.dead) continue;
       const oh = other.segs[0];
       const d = Math.hypot(head.x - oh.x, head.y - oh.y);
-      if (d < 180 && other.segs.length > b.segs.length * 0.7 && d < threatDist) {
+      if (d < 150 && other.segs.length > b.segs.length * 0.8 && d < threatDist) {
         threat = other; threatDist = d;
       }
     }
 
     let tx, ty;
 
-    if (threat && threatDist < 160) {
+    if (threat && threatDist < 130) {
+      // убегаем
       const th = threat.segs[0];
       tx = head.x + (head.x - th.x);
       ty = head.y + (head.y - th.y);
     } else if (food && !wouldCollide(b, food.x, food.y, all)) {
+      // едим (только если рядом нет змей и путь свободен)
       tx = food.x;
       ty = food.y;
     } else {
+      // БЛУЖДАНИЕ — всегда, когда нет еды или рядом змейки
       b.wanderTimer -= dt;
       if (b.wanderTimer <= 0) {
         b.wanderAngle = rand(0, Math.PI * 2);
-        b.wanderTimer = rand(150, 350);
+        b.wanderTimer = rand(200, 400);
       }
       tx = head.x + Math.cos(b.wanderAngle) * 200;
       ty = head.y + Math.sin(b.wanderAngle) * 200;
       if (tx < 100 || tx > WORLD - 100 || ty < 100 || ty > WORLD - 100) {
-        b.wanderAngle = Math.atan2(WORLD/2 - head.y, WORLD/2 - head.x) + rand(-0.5, 0.5);
+        b.wanderAngle = Math.atan2(WORLD/2 - head.y, WORLD/2 - head.x) + rand(-0.3, 0.3);
         b.wanderTimer = rand(150, 300);
         tx = head.x + Math.cos(b.wanderAngle) * 200;
         ty = head.y + Math.sin(b.wanderAngle) * 200;
       }
     }
 
+    // объезд препятствий
     if (wouldCollide(b, tx, ty, all)) {
       const head2 = b.segs[0];
       const baseAng = Math.atan2(ty - head2.y, tx - head2.x);
       let found = false;
-      for (const offset of [0.5, -0.5, 1.0, -1.0, 1.5, -1.5]) {
+      for (const offset of [0.5, -0.5, 1.0, -1.0]) {
         const tryAng = baseAng + offset;
-        const tryX = head2.x + Math.cos(tryAng) * 60;
-        const tryY = head2.y + Math.sin(tryAng) * 60;
+        const tryX = head2.x + Math.cos(tryAng) * 80;
+        const tryY = head2.y + Math.sin(tryAng) * 80;
         if (!wouldCollide(b, tryX, tryY, all)) {
           tx = tryX; ty = tryY; found = true; break;
         }
       }
       if (!found) {
         b.wanderAngle = b.angle + Math.PI + rand(-0.3, 0.3);
-        b.wanderTimer = 60;
-        tx = head2.x + Math.cos(b.wanderAngle) * 100;
-        ty = head2.y + Math.sin(b.wanderAngle) * 100;
+        b.wanderTimer = 80;
+        tx = head2.x + Math.cos(b.wanderAngle) * 120;
+        ty = head2.y + Math.sin(b.wanderAngle) * 120;
       }
     }
 
@@ -727,7 +710,6 @@ function restart() {
   init();
 }
 
-// Начальное состояние: показываем меню «Играть» (или профиль, если ника нет)
 if (!playerName) {
   showScreen('profileScreen');
 } else {
