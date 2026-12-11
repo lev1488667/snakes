@@ -52,7 +52,7 @@
   #skinMenu { position: fixed; inset: 0; background: #000d; z-index: 35; display: none; flex-direction: column; align-items: center; padding: 20px; overflow-y: auto; }
   #skinMenu.active { display: flex; }
   #skinMenu h2 { color: #fff; margin-bottom: 16px; font-size: 24px; }
-  #skinList { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 12px; max-width: 700px; width: 100%; }
+  #skinList { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 12px; max-width: 900px; width: 100%; }
   .skinCard { background: #1a1a2e; border: 2px solid #333; border-radius: 12px; padding: 10px; display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; position: relative; }
   .skinCard.selected { border-color: #4ecca3; box-shadow: 0 0 12px #4ecca3; }
   .skinCard.locked { opacity: 0.5; cursor: not-allowed; }
@@ -62,8 +62,7 @@
   .skinCard .unlock-hint { font-size: 10px; color: #fde74c; }
   #closeSkin { margin-top: 20px; background: #e94560; color: #fff; border: 0; padding: 12px 30px; border-radius: 8px; font-size: 16px; cursor: pointer; }
 
-  /* Достижения */
-  #achievementsList { display: flex; flex-direction: column; gap: 10px; max-width: 400px; width: 100%; max-height: 300px; overflow-y: auto; margin-bottom: 16px; }
+  #achievementsList { display: flex; flex-direction: column; gap: 10px; max-width: 500px; width: 100%; max-height: 400px; overflow-y: auto; margin-bottom: 16px; }
   .achItem { background: #1a1a2e; border-radius: 8px; padding: 12px; display: flex; align-items: center; gap: 12px; border: 2px solid #333; }
   .achItem.done { border-color: #4ecca3; }
   .achItem .icon { font-size: 28px; }
@@ -166,7 +165,6 @@ function randomBotName() {
   return BOT_NAMES[Math.floor(Math.random() * BOT_NAMES.length)];
 }
 
-// ---- ЗВУКИ (синтез через Web Audio, без файлов) ----
 let audioCtx = null;
 function initAudio() {
   if (!audioCtx) {
@@ -187,7 +185,6 @@ function playSound(freq, duration, type = 'sine', volume = 0.1) {
   osc.stop(audioCtx.currentTime + duration);
 }
 function soundEat() { playSound(880, 0.08, 'square', 0.06); }
-function soundBoost() { playSound(220, 0.15, 'sawtooth', 0.04); }
 function soundDeath() { playSound(110, 0.4, 'sawtooth', 0.1); setTimeout(() => playSound(80, 0.5, 'sawtooth', 0.08), 100); }
 function soundAchievement() {
   playSound(523, 0.1, 'sine', 0.1);
@@ -195,49 +192,72 @@ function soundAchievement() {
   setTimeout(() => playSound(784, 0.2, 'sine', 0.1), 200);
 }
 
-// ---- ДОСТИЖЕНИЯ ----
+// ---- 20 ДОСТИЖЕНИЙ (сложнее) ----
 const ACHIEVEMENTS = [
-  { id: 'first_blood', icon: '🩸', title: 'Первая кровь', desc: 'Съешь 1 точку', reward: 'skin_tiger', check: (stats) => stats.totalFoodEaten >= 1 },
-  { id: 'hungry', icon: '🍎', title: 'Голодный', desc: 'Съешь 100 точек', reward: 'skin_zebra', check: (stats) => stats.totalFoodEaten >= 100 },
-  { id: 'glutton', icon: '🐷', title: 'Обжора', desc: 'Съешь 500 точек', reward: 'skin_cobra', check: (stats) => stats.totalFoodEaten >= 500 },
-  { id: 'long_boi', icon: '📏', title: 'Длинный', desc: 'Достигни длины 50', reward: 'skin_panther', check: (stats) => stats.maxLength >= 50 },
-  { id: 'very_long', icon: '📐', title: 'Очень длинный', desc: 'Достигни длины 100', reward: 'skin_harlequin', check: (stats) => stats.maxLength >= 100 },
-  { id: 'survivor', icon: '⏱️', title: 'Выживший', desc: 'Играй 10 минут суммарно', reward: 'skin_fire', check: (stats) => stats.totalPlayTime >= 600 },
-  { id: 'killer', icon: '💀', title: 'Убийца', desc: 'Убей 10 ботов', reward: 'skin_ice', check: (stats) => stats.botsKilled >= 10 },
-  { id: 'rich', icon: '💰', title: 'Богач', desc: 'Набери 1000 очков', reward: 'skin_gold', check: (stats) => stats.maxScore >= 1000 },
-  { id: 'legend', icon: '🌟', title: 'Легенда', desc: 'Набери 5000 очков', reward: 'skin_poison', check: (stats) => stats.maxScore >= 5000 },
-  { id: 'god', icon: '👑', title: 'Бог змей', desc: 'Достигни длины 200', reward: 'skin_rainbow', check: (stats) => stats.maxLength >= 200 },
+  { id: 'first_blood', icon: '🩸', title: 'Первая кровь', desc: 'Съешь 1 точку', reward: 'skin_tiger', check: (s) => s.totalFoodEaten >= 1 },
+  { id: 'hungry', icon: '🍎', title: 'Голодный', desc: 'Съешь 500 точек', reward: 'skin_zebra', check: (s) => s.totalFoodEaten >= 500 },
+  { id: 'glutton', icon: '🐷', title: 'Обжора', desc: 'Съешь 2000 точек', reward: 'skin_cobra', check: (s) => s.totalFoodEaten >= 2000 },
+  { id: 'devourer', icon: '🍔', title: 'Пожиратель', desc: 'Съешь 5000 точек', reward: 'skin_stripes', check: (s) => s.totalFoodEaten >= 5000 },
+  { id: 'long_boi', icon: '📏', title: 'Длинный', desc: 'Длина 50', reward: 'skin_panther', check: (s) => s.maxLength >= 50 },
+  { id: 'very_long', icon: '📐', title: 'Очень длинный', desc: 'Длина 100', reward: 'skin_harlequin', check: (s) => s.maxLength >= 100 },
+  { id: 'giant', icon: '🦕', title: 'Гигант', desc: 'Длина 150', reward: 'skin_fire', check: (s) => s.maxLength >= 150 },
+  { id: 'colossus', icon: '🐉', title: 'Колосс', desc: 'Длина 200', reward: 'skin_ice', check: (s) => s.maxLength >= 200 },
+  { id: 'survivor', icon: '⏱️', title: 'Выживший', desc: 'Играй 10 минут суммарно', reward: 'skin_dots', check: (s) => s.totalPlayTime >= 600 },
+  { id: 'veteran', icon: '⏳', title: 'Ветеран', desc: 'Играй 30 минут суммарно', reward: 'skin_checker', check: (s) => s.totalPlayTime >= 1800 },
+  { id: 'killer', icon: '💀', title: 'Убийца', desc: 'Убей 10 ботов', reward: 'skin_blood', check: (s) => s.botsKilled >= 10 },
+  { id: 'slayer', icon: '⚔️', title: 'Каратель', desc: 'Убей 50 ботов', reward: 'skin_neon', check: (s) => s.botsKilled >= 50 },
+  { id: 'rich', icon: '💰', title: 'Богач', desc: '1000 очков', reward: 'skin_gold', check: (s) => s.maxScore >= 1000 },
+  { id: 'millionaire', icon: '💎', title: 'Миллионер', desc: '5000 очков', reward: 'skin_poison', check: (s) => s.maxScore >= 5000 },
+  { id: 'tycoon', icon: '🏦', title: 'Магнат', desc: '10000 очков', reward: 'skin_sunset', check: (s) => s.maxScore >= 10000 },
+  { id: 'games_10', icon: '🎮', title: 'Игрок', desc: 'Сыграй 10 игр', reward: 'skin_forest', check: (s) => s.gamesPlayed >= 10 },
+  { id: 'games_50', icon: '🕹️', title: 'Задрот', desc: 'Сыграй 50 игр', reward: 'skin_acid', check: (s) => s.gamesPlayed >= 50 },
+  { id: 'long_round', icon: '🏃', title: 'Марафонец', desc: 'Одна игра 5 минут', reward: 'skin_ocean', check: (s) => s.longestRound >= 300 },
+  { id: 'no_death', icon: '🛡️', title: 'Неуязвимый', desc: 'Длина 100 без ускорения', reward: 'skin_shadow', check: (s) => s.reached100NoBoost },
+  { id: 'god', icon: '👑', title: 'Бог змей', desc: 'Длина 300', reward: 'skin_rainbow', check: (s) => s.maxLength >= 300 },
 ];
 
-// ---- СКИНЫ ----
+// ---- 24 СКИНА (2 бесплатных + 22 за достижения) ----
 const SKINS = [
   { id: 'default', name: 'Зелёный', free: true, draw: (c, seg, i, r) => { c.fillStyle = '#4ecca3'; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
-  { id: 'skin_tiger', name: 'Тигр', free: false, draw: (c, seg, i, r) => { c.fillStyle = i % 3 === 0 ? '#111' : '#ffa45b'; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
-  { id: 'skin_zebra', name: 'Зебра', free: false, draw: (c, seg, i, r) => { c.fillStyle = i % 2 === 0 ? '#fff' : '#111'; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
-  { id: 'skin_cobra', name: 'Кобра', free: false, draw: (c, seg, i, r) => { c.fillStyle = i % 4 === 0 ? '#fde74c' : '#5c3a1e'; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
-  { id: 'skin_panther', name: 'Пантера', free: false, draw: (c, seg, i, r) => { c.fillStyle = '#2a2a2a'; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); if (i % 3 === 0) { c.fillStyle = '#000'; c.beginPath(); c.arc(seg.x + 3, seg.y - 2, r*0.35, 0, Math.PI*2); c.fill(); } } },
-  { id: 'skin_harlequin', name: 'Арлекин', free: false, draw: (c, seg, i, r) => { c.fillStyle = i % 2 === 0 ? '#e94560' : '#a06cd5'; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
-  { id: 'skin_fire', name: 'Огонь', free: false, draw: (c, seg, i, r) => { const hue = 10 + (i * 4) % 40; c.fillStyle = `hsl(${hue}, 100%, 55%)`; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
-  { id: 'skin_ice', name: 'Лёд', free: false, draw: (c, seg, i, r) => { const hue = 180 + (i * 3) % 40; c.fillStyle = `hsl(${hue}, 80%, 70%)`; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
-  { id: 'skin_gold', name: 'Золото', free: false, draw: (c, seg, i, r) => { c.fillStyle = i % 2 === 0 ? '#ffd700' : '#b8860b'; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
-  { id: 'skin_poison', name: 'Яд', free: false, draw: (c, seg, i, r) => { const hue = 90 + (i * 2) % 30; c.fillStyle = `hsl(${hue}, 100%, 45%)`; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
-  { id: 'skin_rainbow', name: 'Радуга', free: false, draw: (c, seg, i, r) => { const hue = (i * 20) % 360; c.fillStyle = `hsl(${hue}, 80%, 60%)`; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
   { id: 'skin_ghost', name: 'Призрак', free: true, draw: (c, seg, i, r) => { c.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.9)' : 'rgba(150,150,255,0.7)'; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
+  { id: 'skin_tiger', name: 'Тигр', draw: (c, seg, i, r) => { c.fillStyle = i % 3 === 0 ? '#111' : '#ffa45b'; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
+  { id: 'skin_zebra', name: 'Зебра', draw: (c, seg, i, r) => { c.fillStyle = i % 2 === 0 ? '#fff' : '#111'; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
+  { id: 'skin_cobra', name: 'Кобра', draw: (c, seg, i, r) => { c.fillStyle = i % 4 === 0 ? '#fde74c' : '#5c3a1e'; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
+  { id: 'skin_stripes', name: 'Полоски', draw: (c, seg, i, r) => { c.fillStyle = i % 2 === 0 ? '#e94560' : '#fff'; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
+  { id: 'skin_panther', name: 'Пантера', draw: (c, seg, i, r) => { c.fillStyle = '#2a2a2a'; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); if (i % 3 === 0) { c.fillStyle = '#000'; c.beginPath(); c.arc(seg.x + 3, seg.y - 2, r*0.35, 0, Math.PI*2); c.fill(); } } },
+  { id: 'skin_harlequin', name: 'Арлекин', draw: (c, seg, i, r) => { c.fillStyle = i % 2 === 0 ? '#e94560' : '#a06cd5'; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
+  { id: 'skin_fire', name: 'Огонь', draw: (c, seg, i, r) => { const hue = 10 + (i * 4) % 40; c.fillStyle = `hsl(${hue}, 100%, 55%)`; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
+  { id: 'skin_ice', name: 'Лёд', draw: (c, seg, i, r) => { const hue = 180 + (i * 3) % 40; c.fillStyle = `hsl(${hue}, 80%, 70%)`; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
+  { id: 'skin_dots', name: 'Точки', draw: (c, seg, i, r) => { c.fillStyle = i % 3 === 0 ? '#fff' : '#4ecca3'; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
+  { id: 'skin_checker', name: 'Шахматы', draw: (c, seg, i, r) => { c.fillStyle = Math.floor(i/2) % 2 === 0 ? '#fff' : '#111'; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
+  { id: 'skin_blood', name: 'Кровь', draw: (c, seg, i, r) => { c.fillStyle = i % 3 === 0 ? '#8b0000' : '#e94560'; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
+  { id: 'skin_neon', name: 'Неон', draw: (c, seg, i, r) => { const hue = (i * 40) % 360; c.fillStyle = `hsl(${hue}, 100%, 50%)`; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
+  { id: 'skin_gold', name: 'Золото', draw: (c, seg, i, r) => { c.fillStyle = i % 2 === 0 ? '#ffd700' : '#b8860b'; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
+  { id: 'skin_poison', name: 'Яд', draw: (c, seg, i, r) => { const hue = 90 + (i * 2) % 30; c.fillStyle = `hsl(${hue}, 100%, 45%)`; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
+  { id: 'skin_sunset', name: 'Закат', draw: (c, seg, i, r) => { const hue = 20 + (i * 2) % 30; c.fillStyle = `hsl(${hue}, 90%, 55%)`; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
+  { id: 'skin_forest', name: 'Лес', draw: (c, seg, i, r) => { const hue = 100 + (i * 3) % 40; c.fillStyle = `hsl(${hue}, 70%, 40%)`; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
+  { id: 'skin_acid', name: 'Кислота', draw: (c, seg, i, r) => { const hue = 70 + (i * 5) % 30; c.fillStyle = `hsl(${hue}, 100%, 50%)`; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
+  { id: 'skin_ocean', name: 'Океан', draw: (c, seg, i, r) => { const hue = 200 + (i * 2) % 40; c.fillStyle = `hsl(${hue}, 80%, 50%)`; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
+  { id: 'skin_shadow', name: 'Тень', draw: (c, seg, i, r) => { c.fillStyle = i % 2 === 0 ? '#1a1a2e' : '#0a0a12'; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
+  { id: 'skin_rainbow', name: 'Радуга', draw: (c, seg, i, r) => { const hue = (i * 20) % 360; c.fillStyle = `hsl(${hue}, 80%, 60%)`; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
+  { id: 'skin_candy', name: 'Конфета', draw: (c, seg, i, r) => { c.fillStyle = i % 2 === 0 ? '#ff69b4' : '#fff'; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
+  { id: 'skin_matrix', name: 'Матрица', draw: (c, seg, i, r) => { c.fillStyle = i % 3 === 0 ? '#00ff00' : '#003300'; c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill(); } },
 ];
 
-// ---- СОСТОЯНИЕ ----
 let currentSkin = 0;
-let unlockedSkins = ['default', 'skin_ghost']; // стартовые
-let achievementsDone = []; // id выполненных
+let unlockedSkins = ['default', 'skin_ghost'];
+let achievementsDone = [];
 let gameStats = {
   totalFoodEaten: 0,
   maxLength: START_LEN,
   totalPlayTime: 0,
   botsKilled: 0,
-  maxScore: 0
+  maxScore: 0,
+  gamesPlayed: 0,
+  longestRound: 0,
+  reached100NoBoost: false
 };
 
-// загрузка
 try {
   const savedSkin = localStorage.getItem('snake_skin_id') || 'default';
   const idx = SKINS.findIndex(s => s.id === savedSkin);
@@ -255,6 +275,7 @@ try {
 
 let player, bots, foods, camera, mouse, boosting, alive, lastTime;
 let roundStartTime = 0;
+let usedBoostThisRound = false;
 let playerName = localStorage.getItem('snake_name') || '';
 let playerAvatar = localStorage.getItem('snake_avatar') || '';
 let personalRecord = parseInt(localStorage.getItem('snake_record') || '0');
@@ -270,19 +291,15 @@ function saveStats() {
   localStorage.setItem('snake_unlocked', JSON.stringify(unlockedSkins));
 }
 
-// ---- ПРОВЕРКА ДОСТИЖЕНИЙ ----
 function checkAchievements() {
   let newUnlocked = false;
   ACHIEVEMENTS.forEach(ach => {
     if (!achievementsDone.includes(ach.id) && ach.check(gameStats)) {
       achievementsDone.push(ach.id);
       const skinId = ach.reward;
-      if (!unlockedSkins.includes(skinId)) {
-        unlockedSkins.push(skinId);
-      }
+      if (!unlockedSkins.includes(skinId)) unlockedSkins.push(skinId);
       newUnlocked = true;
       soundAchievement();
-      // показать уведомление
       showAchievementToast(ach);
     }
   });
@@ -291,13 +308,12 @@ function checkAchievements() {
 
 function showAchievementToast(ach) {
   const toast = document.createElement('div');
-  toast.style.cssText = 'position:fixed;top:80px;left:50%;transform:translateX(-50%);background:#1a1a2e;border:3px solid #fde74c;border-radius:12px;padding:16px 24px;z-index:100;text-align:center;color:#fff;box-shadow:0 0 30px #fde74c88;animation:slideDown 0.3s;';
+  toast.style.cssText = 'position:fixed;top:80px;left:50%;transform:translateX(-50%);background:#1a1a2e;border:3px solid #fde74c;border-radius:12px;padding:16px 24px;z-index:100;text-align:center;color:#fff;box-shadow:0 0 30px #fde74c88;';
   toast.innerHTML = `<div style="font-size:32px;">${ach.icon}</div><div style="font-size:18px;font-weight:bold;color:#fde74c;">${ach.title}</div><div style="font-size:13px;color:#aaa;">${ach.desc}</div><div style="font-size:12px;color:#4ecca3;margin-top:6px;">🎁 Новый скин открыт!</div>`;
   document.body.appendChild(toast);
   setTimeout(() => toast.remove(), 4000);
 }
 
-// ---- ИГРА ----
 function rand(a, b) { return a + Math.random() * (b - a); }
 
 function makeSnake(x, y, len, color, isBot, name) {
@@ -331,6 +347,7 @@ function init() {
   alive = true;
   lastTime = performance.now();
   roundStartTime = Date.now();
+  usedBoostThisRound = false;
   document.getElementById('gameover').style.display = 'none';
   hideAllScreens();
   document.getElementById('bottomNav').style.display = 'none';
@@ -422,7 +439,6 @@ document.getElementById('saveProfile').onclick = () => {
 
 document.getElementById('openSkinFromProfile').onclick = () => { openSkinMenu(); };
 
-// ---- Достижения UI ----
 document.getElementById('openAchievements').onclick = () => {
   renderAchievements();
   showScreen('achievementsScreen');
@@ -449,7 +465,6 @@ function renderAchievements() {
   });
 }
 
-// ---- Скины UI ----
 function openSkinMenu() {
   const list = document.getElementById('skinList');
   list.innerHTML = '';
@@ -471,7 +486,6 @@ function openSkinMenu() {
     if (!unlocked) {
       const hint = document.createElement('span');
       hint.className = 'unlock-hint';
-      // найти достижение, которое открывает этот скин
       const ach = ACHIEVEMENTS.find(a => a.reward === skin.id);
       hint.textContent = ach ? `🏅 ${ach.title}` : '🔒 Закрыто';
       card.appendChild(hint);
@@ -490,7 +504,6 @@ function openSkinMenu() {
 }
 document.getElementById('closeSkin').onclick = () => { document.getElementById('skinMenu').classList.remove('active'); };
 
-// ---- Таблица лидеров ----
 function renderAllTime() {
   const list = document.getElementById('allTimeList');
   list.innerHTML = '';
@@ -546,6 +559,9 @@ function updateSnake(s, targetX, targetY, wantBoost, dt) {
     s.segs.pop();
     if (Math.random() < 0.3) foods.push({ x: head.x + rand(-10,10), y: head.y + rand(-10,10), r: 4, hue: rand(0,360) });
   }
+  if (s.boost) {
+    if (s === player) usedBoostThisRound = true;
+  }
 
   const sp = getSpeed(s) * dt;
   const nx = head.x + Math.cos(s.angle) * sp;
@@ -576,10 +592,6 @@ function checkCollisions(s, allSnakes) {
       const seg = other.segs[i];
       if (Math.hypot(head.x - seg.x, head.y - seg.y) < 14) {
         s.dead = true;
-        // если бот убил игрока или игрок убил бота — считаем
-        if (s === player && other.isBot) {
-          // игрок врезался в бота — не считается за убийство
-        }
         if (other === player && s.isBot) {
           gameStats.botsKilled++;
         }
@@ -614,7 +626,7 @@ function eatFood(s) {
 function wouldCollide(b, tx, ty, all) {
   const head = b.segs[0];
   const ang = Math.atan2(ty - head.y, tx - head.x);
-  for (let step = 10; step <= 60; step += 10) {
+  for (let step = 10; step <= 80; step += 10) {
     const px = head.x + Math.cos(ang) * step;
     const py = head.y + Math.sin(ang) * step;
     for (const other of all) {
@@ -628,7 +640,7 @@ function wouldCollide(b, tx, ty, all) {
   }
   return false;
 }
-// ---- УМНЫЕ БОТЫ (замена updateBots) ----
+
 function updateBots(dt) {
   const all = [player, ...bots];
   for (const b of bots) {
@@ -642,85 +654,78 @@ function updateBots(dt) {
 
     const head = b.segs[0];
 
-    // 1. Обзор: ищем ближайшее тело (своё или чужое) в радиусе 120
-    //    Смотрим не только вперёд, а во все стороны — чтобы не врезаться сбоку
     let danger = null, dangerDist = 999999;
     for (const other of all) {
       if (other === b || other.dead) continue;
-      for (let i = 2; i < other.segs.length; i += 2) {
+      for (let i = 2; i < other.segs.length; i += 3) {
         const seg = other.segs[i];
         const d = Math.hypot(head.x - seg.x, head.y - seg.y);
-        if (d < 120 && d < dangerDist) {
+        if (d < 80 && d < dangerDist) {
           danger = seg; dangerDist = d;
         }
       }
     }
 
-    // 2. Угроза: чужой крупный рядом (убегаем)
     let threat = null, threatDist = 999999;
     for (const other of all) {
       if (other === b || other.dead) continue;
       const oh = other.segs[0];
       const d = Math.hypot(head.x - oh.x, head.y - oh.y);
-      if (d < 180 && other.segs.length > b.segs.length * 0.7 && d < threatDist) {
+      if (d < 150 && other.segs.length > b.segs.length * 0.8 && d < threatDist) {
         threat = other; threatDist = d;
       }
     }
 
-    // 3. Еда: только если рядом нет ни угроз, ни опасных тел
     let food = null, foodDist = 999999;
-    if (!danger && !threat) {
+    if (!danger) {
       for (const f of foods) {
         const d = Math.hypot(head.x - f.x, head.y - f.y);
-        if (d < 220 && d < foodDist) { foodDist = d; food = f; }
+        if (d < 200 && d < foodDist) { foodDist = d; food = f; }
       }
     }
 
     let tx, ty;
 
-    // 4. ПРИОРИТЕТ: если рядом тело — уходим от него
-    if (danger && dangerDist < 120) {
-      // вектор от опасного сегмента к голове — уходим по нему
-      const dx = head.x - danger.x;
-      const dy = head.y - danger.y;
-      const len = Math.hypot(dx, dy) || 1;
-      tx = head.x + (dx / len) * 200;
-      ty = head.y + (dy / len) * 200;
-    }
-    // 5. Если есть угроза (крупный чужой) — убегаем от него
-    else if (threat && threatDist < 160) {
+    if (threat && threatDist < 140) {
       const th = threat.segs[0];
       tx = head.x + (head.x - th.x);
       ty = head.y + (head.y - th.y);
     }
-    // 6. Если путь к еде свободен — едим
+    else if (danger) {
+      const dx = head.x - danger.x;
+      const dy = head.y - danger.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const perpX = -Math.sin(b.angle);
+      const perpY = Math.cos(b.angle);
+      const dot = (dx * perpX + dy * perpY);
+      const sign = dot > 0 ? 1 : -1;
+      tx = head.x + perpX * sign * 150 + (dx / len) * 50;
+      ty = head.y + perpY * sign * 150 + (dy / len) * 50;
+    }
     else if (food && !wouldCollide(b, food.x, food.y, all)) {
       tx = food.x;
       ty = food.y;
     }
-    // 7. Иначе — блуждаем
     else {
       b.wanderTimer -= dt;
       if (b.wanderTimer <= 0) {
         b.wanderAngle = rand(0, Math.PI * 2);
-        b.wanderTimer = rand(180, 350);
+        b.wanderTimer = rand(200, 400);
       }
       tx = head.x + Math.cos(b.wanderAngle) * 200;
       ty = head.y + Math.sin(b.wanderAngle) * 200;
       if (tx < 100 || tx > WORLD - 100 || ty < 100 || ty > WORLD - 100) {
         b.wanderAngle = Math.atan2(WORLD/2 - head.y, WORLD/2 - head.x) + rand(-0.3, 0.3);
-        b.wanderTimer = rand(150, 300);
+        b.wanderTimer = rand(200, 350);
         tx = head.x + Math.cos(b.wanderAngle) * 200;
         ty = head.y + Math.sin(b.wanderAngle) * 200;
       }
     }
 
-    // 8. ФИНАЛЬНАЯ ПРОВЕРКА: если путь всё ещё опасен — ищем объезд по вееру
     if (wouldCollide(b, tx, ty, all)) {
       const baseAng = Math.atan2(ty - head.y, tx - head.x);
       let found = false;
-      // веер из 12 направлений, от ближних к дальним
-      const offsets = [0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.6, -1.6, 2.0, -2.0, 2.5, -2.5];
+      const offsets = [0.3, -0.3, 0.6, -0.6, 0.9, -0.9, 1.2, -1.2];
       for (const off of offsets) {
         const tryAng = baseAng + off;
         const tryX = head.x + Math.cos(tryAng) * 80;
@@ -730,9 +735,8 @@ function updateBots(dt) {
         }
       }
       if (!found) {
-        // всё плохо — разворот на 180
-        b.wanderAngle = b.angle + Math.PI + rand(-0.2, 0.2);
-        b.wanderTimer = 80;
+        b.wanderAngle = b.angle + rand(-0.4, 0.4);
+        b.wanderTimer = 100;
         tx = head.x + Math.cos(b.wanderAngle) * 100;
         ty = head.y + Math.sin(b.wanderAngle) * 100;
       }
@@ -870,15 +874,17 @@ function loop(now) {
     document.getElementById('len').textContent = player.segs.length;
     updateLeaderboard();
 
-    // обновляем статистику
     if (player.segs.length > gameStats.maxLength) gameStats.maxLength = player.segs.length;
     if (player.score > gameStats.maxScore) gameStats.maxScore = player.score;
+    if (player.segs.length >= 100 && !usedBoostThisRound) gameStats.reached100NoBoost = true;
     checkAchievements();
 
     if (player.dead && alive) {
       alive = false;
-      // добавляем время раунда
-      gameStats.totalPlayTime += Math.floor((Date.now() - roundStartTime) / 1000);
+      const roundTime = Math.floor((Date.now() - roundStartTime) / 1000);
+      gameStats.totalPlayTime += roundTime;
+      gameStats.gamesPlayed++;
+      if (roundTime > gameStats.longestRound) gameStats.longestRound = roundTime;
       saveStats();
       const roundScore = player.score;
       saveScore(roundScore);
@@ -887,6 +893,7 @@ function loop(now) {
       document.getElementById('finalScore').textContent = 'Длина: ' + player.segs.length + ' · Счёт: ' + roundScore;
       document.getElementById('finalRecord').textContent = '🏆 Твой рекорд: ' + personalRecord;
       document.getElementById('bottomNav').style.display = 'flex';
+      checkAchievements();
     }
   }
 
