@@ -652,24 +652,22 @@ function findSafeSpawn(b) {
   return { x: rand(400, WORLD-400), y: rand(400, WORLD-400) };
 }
 
-// ---- БОТЫ v10: без телепортов, простое блуждание ----
+// ---- БОТЫ v11: мгновенный респавн, не исчезают ----
 function updateBots(dt) {
   const all = [player, ...bots];
   for (const b of bots) {
+    // если бот мёртв — СРАЗУ респавним в безопасной точке
     if (b.dead) {
-      // респавн в случайной точке, далеко от игрока
-      if (Math.random() < 0.03) {
-        let tries = 0;
-        let x, y;
-        do {
-          x = rand(400, WORLD-400);
-          y = rand(400, WORLD-400);
-          tries++;
-        } while (tries < 20 && player && !player.dead &&
-                 Math.hypot(player.segs[0].x - x, player.segs[0].y - y) < 700);
-        const nb = makeSnake(x, y, rand(8, 15), b.color, true, randomBotName());
-        Object.assign(b, nb);
-      }
+      let tries = 0;
+      let x, y;
+      do {
+        x = rand(400, WORLD-400);
+        y = rand(400, WORLD-400);
+        tries++;
+      } while (tries < 20 && player && !player.dead &&
+               Math.hypot(player.segs[0].x - x, player.segs[0].y - y) < 700);
+      const nb = makeSnake(x, y, rand(8, 15), b.color, true, randomBotName());
+      Object.assign(b, nb);
       continue;
     }
 
@@ -682,7 +680,7 @@ function updateBots(dt) {
       if (d < 400 && d < foodDist) { foodDist = d; food = f; }
     }
 
-    // 2. Угроза: чужой крупный рядом (убегаем)
+    // 2. Угроза: чужой крупный рядом
     let threat = null, threatDist = 999999;
     for (const other of all) {
       if (other === b || other.dead) continue;
@@ -693,17 +691,34 @@ function updateBots(dt) {
       }
     }
 
-    // 3. Цель
+    // 3. Опасность: близкое тело (своё или чужое) в радиусе 70
+    let danger = null, dangerDist = 999999;
+    for (const other of all) {
+      if (other === b || other.dead) continue;
+      for (let i = 2; i < other.segs.length; i += 3) {
+        const seg = other.segs[i];
+        const d = Math.hypot(head.x - seg.x, head.y - seg.y);
+        if (d < 70 && d < dangerDist) { danger = seg; dangerDist = d; }
+      }
+    }
+
+    // 4. Цель
     let tx, ty;
     if (threat) {
       const th = threat.segs[0];
       tx = head.x + (head.x - th.x) * 2;
       ty = head.y + (head.y - th.y) * 2;
+    } else if (danger) {
+      // отъезжаем от опасного сегмента
+      const dx = head.x - danger.x;
+      const dy = head.y - danger.y;
+      const len = Math.hypot(dx, dy) || 1;
+      tx = head.x + (dx / len) * 200;
+      ty = head.y + (dy / len) * 200;
     } else if (food) {
       tx = food.x;
       ty = food.y;
     } else {
-      // блуждание: плавно меняем угол раз в 3-6 сек
       b.wanderTimer -= dt;
       if (b.wanderTimer <= 0) {
         b.wanderAngle = rand(0, Math.PI * 2);
@@ -713,19 +728,19 @@ function updateBots(dt) {
       ty = head.y + Math.sin(b.wanderAngle) * 300;
     }
 
-    // 4. Плавный поворот к цели
+    // 5. Плавный поворот
     const desired = Math.atan2(ty - head.y, tx - head.x);
     let diff = desired - b.angle;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
     b.angle += Math.max(-0.06 * dt, Math.min(0.06 * dt, diff));
 
-    // 5. Движение
+    // 6. Движение
     const sp = BASE_SPEED * dt * 0.9;
     const nx = head.x + Math.cos(b.angle) * sp;
     const ny = head.y + Math.sin(b.angle) * sp;
 
-    // 6. Граница — плавный разворот к центру
+    // 7. Граница — плавный разворот, НЕ смерть
     if (nx < 30 || nx > WORLD - 30 || ny < 30 || ny > WORLD - 30) {
       b.angle = Math.atan2(WORLD/2 - head.y, WORLD/2 - head.x);
       b.wanderAngle = b.angle;
@@ -736,7 +751,7 @@ function updateBots(dt) {
     head.x = nx;
     head.y = ny;
 
-    // 7. Сегменты
+    // 8. Сегменты
     for (let i = 1; i < b.segs.length; i++) {
       const prev = b.segs[i - 1];
       const cur = b.segs[i];
