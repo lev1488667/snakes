@@ -376,10 +376,11 @@ function updateBots(dt) {
 
     const head = b.segs[0];
 
+    // еда — только вблизи (радиус 250, было 400)
     let food = null, foodDist = 999999;
     for (const f of foods) {
       const d = Math.hypot(head.x - f.x, head.y - f.y);
-      if (d < 400 && d < foodDist) { foodDist = d; food = f; }
+      if (d < 250 && d < foodDist) { foodDist = d; food = f; }
     }
 
     let threat = null, threatDist = 999999;
@@ -404,48 +405,54 @@ function updateBots(dt) {
 
     let tx, ty;
 
+    // Если есть угроза — убегаем
     if (threat && threatDist < 160) {
       const th = threat.segs[0];
       tx = head.x + (head.x - th.x);
       ty = head.y + (head.y - th.y);
-    } else if (prey && preyDist < 100 && b.segs.length > 30) {
-      const ph = prey.segs[0];
-      tx = ph.x;
-      ty = ph.y;
-    } else if (food) {
+    }
+    // Если путь к еде свободен и еда близко — едим
+    else if (food && !wouldCollide(b, food.x, food.y, all)) {
       tx = food.x;
       ty = food.y;
-    } else {
+    }
+    // Иначе — блуждаем (даже если есть жертва, не гонимся, чтобы не крутиться)
+    else {
       b.wanderTimer -= dt;
       if (b.wanderTimer <= 0) {
         b.wanderAngle = rand(0, Math.PI * 2);
-        b.wanderTimer = rand(120, 300);
+        b.wanderTimer = rand(150, 350);
       }
       tx = head.x + Math.cos(b.wanderAngle) * 200;
       ty = head.y + Math.sin(b.wanderAngle) * 200;
+      // если у границы — поворачиваем к центру
       if (tx < 100 || tx > WORLD - 100 || ty < 100 || ty > WORLD - 100) {
         b.wanderAngle = Math.atan2(WORLD/2 - head.y, WORLD/2 - head.x) + rand(-0.5, 0.5);
-        b.wanderTimer = rand(120, 240);
+        b.wanderTimer = rand(150, 300);
         tx = head.x + Math.cos(b.wanderAngle) * 200;
         ty = head.y + Math.sin(b.wanderAngle) * 200;
       }
     }
 
+    // Обход препятствий (если всё ещё опасно)
     if (wouldCollide(b, tx, ty, all)) {
       const head2 = b.segs[0];
       const baseAng = Math.atan2(ty - head2.y, tx - head2.x);
       let found = false;
-      for (const offset of [0.6, -0.6, 1.2, -1.2, 1.8, -1.8]) {
+      for (const offset of [0.5, -0.5, 1.0, -1.0, 1.5, -1.5]) {
         const tryAng = baseAng + offset;
-        const tryX = head2.x + Math.cos(tryAng) * 50;
-        const tryY = head2.y + Math.sin(tryAng) * 50;
+        const tryX = head2.x + Math.cos(tryAng) * 60;
+        const tryY = head2.y + Math.sin(tryAng) * 60;
         if (!wouldCollide(b, tryX, tryY, all)) {
           tx = tryX; ty = tryY; found = true; break;
         }
       }
       if (!found) {
-        tx = head2.x - Math.cos(b.angle) * 60;
-        ty = head2.y - Math.sin(b.angle) * 60;
+        // мягкий разворот, а не резкий
+        b.wanderAngle = b.angle + Math.PI + rand(-0.3, 0.3);
+        b.wanderTimer = 60;
+        tx = head2.x + Math.cos(b.wanderAngle) * 100;
+        ty = head2.y + Math.sin(b.wanderAngle) * 100;
       }
     }
 
@@ -548,7 +555,6 @@ function updateLeaderboard() {
 }
 
 function loop(now) {
-  // защита от запуска до инициализации
   if (!player || !camera) {
     requestAnimationFrame(loop);
     return;
