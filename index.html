@@ -49,10 +49,10 @@ const START_LEN = 12;
 const FOOD_COUNT = 900;
 const BOT_COUNT = 8;
 const FOOD_GROWTH = 2;
+const TARGET_FPS = 60;
 
-// ---- ИМЕНА БОТОВ (хочешь свои — меняй тут) ----
 const BOT_NAMES = [
-'askorbinka', 'lev', 'monstr', 'endervasya', 'Anaconda', 'mamba',
+  'askorbinka', 'lev', 'monstr', 'endervasya', 'Anaconda', 'mamba',
   'kamen', 'vanya', 'gleb', 'berk', 'pook', 'torpeda',
   'mellstroy', 'kochka', 'zmey', 'drakon', 'elka', 'pomka',
 ];
@@ -61,7 +61,7 @@ function randomBotName() {
   return BOT_NAMES[Math.floor(Math.random() * BOT_NAMES.length)];
 }
 
-let player, bots, foods, camera, mouse, boosting, alive;
+let player, bots, foods, camera, mouse, boosting, alive, lastTime;
 
 function rand(a, b) { return a + Math.random() * (b - a); }
 
@@ -91,6 +91,7 @@ function init() {
   mouse = { x: W/2, y: H/2 };
   boosting = false;
   alive = true;
+  lastTime = performance.now();
   document.getElementById('gameover').style.display = 'none';
 }
 
@@ -108,14 +109,14 @@ boostBtn.addEventListener('touchend', e => { e.preventDefault(); boosting = fals
 boostBtn.addEventListener('mousedown', () => boosting = true);
 boostBtn.addEventListener('mouseup', () => boosting = false);
 
-function updateSnake(s, targetX, targetY, wantBoost) {
+function updateSnake(s, targetX, targetY, wantBoost, dt) {
   if (s.dead) return;
   const head = s.segs[0];
   const desired = Math.atan2(targetY - head.y, targetX - head.x);
   let diff = desired - s.angle;
   while (diff > Math.PI) diff -= Math.PI * 2;
   while (diff < -Math.PI) diff += Math.PI * 2;
-  s.angle += Math.max(-0.12, Math.min(0.12, diff));
+  s.angle += Math.max(-0.12 * dt, Math.min(0.12 * dt, diff));
 
   s.boost = wantBoost && s.segs.length > START_LEN + 5;
   if (s.boost && Math.random() < 0.3) {
@@ -123,7 +124,7 @@ function updateSnake(s, targetX, targetY, wantBoost) {
     if (Math.random() < 0.3) foods.push({ x: head.x + rand(-10,10), y: head.y + rand(-10,10), r: 4, hue: rand(0,360) });
   }
 
-  const sp = s.boost ? BOOST_SPEED : BASE_SPEED;
+  const sp = (s.boost ? BOOST_SPEED : BASE_SPEED) * dt;
   const nx = head.x + Math.cos(s.angle) * sp;
   const ny = head.y + Math.sin(s.angle) * sp;
 
@@ -148,9 +149,9 @@ function checkCollisions(s, allSnakes) {
   const head = s.segs[0];
   for (const other of allSnakes) {
     if (other === s || other.dead) continue;
-    for (let i = 3; i < other.segs.length; i++) {
+    for (let i = 2; i < other.segs.length; i++) {
       const seg = other.segs[i];
-      if (Math.hypot(head.x - seg.x, head.y - seg.y) < 10) {
+      if (Math.hypot(head.x - seg.x, head.y - seg.y) < 14) {
         s.dead = true;
         for (let k = 0; k < s.segs.length; k += 2) foods.push({ x: s.segs[k].x, y: s.segs[k].y, r: rand(4,7), hue: rand(0,360) });
         return;
@@ -176,8 +177,6 @@ function eatFood(s) {
   }
 }
 
-// ---- УМНЫЕ, НО НЕ АГРЕССИВНЫЕ БОТЫ ----
-
 function wouldCollide(b, tx, ty, all) {
   const head = b.segs[0];
   const ang = Math.atan2(ty - head.y, tx - head.x);
@@ -201,7 +200,6 @@ function updateBots() {
   for (const b of bots) {
     if (b.dead) {
       if (Math.random() < 0.005) {
-        // респавн с новым случайным именем
         const nb = makeSnake(rand(200, WORLD-200), rand(200, WORLD-200), rand(8, 15), b.color, true, randomBotName());
         Object.assign(b, nb);
       }
@@ -210,14 +208,12 @@ function updateBots() {
 
     const head = b.segs[0];
 
-    // ближайшая еда
     let food = null, foodDist = 999999;
     for (const f of foods) {
       const d = Math.hypot(head.x - f.x, head.y - f.y);
       if (d < foodDist) { foodDist = d; food = f; }
     }
 
-    // угроза: кто-то крупнее и близко
     let threat = null, threatDist = 999999;
     for (const other of all) {
       if (other === b || other.dead) continue;
@@ -228,7 +224,6 @@ function updateBots() {
       }
     }
 
-    // жертва: кто-то меньше и очень близко (редко)
     let prey = null, preyDist = 999999;
     for (const other of all) {
       if (other === b || other.dead) continue;
@@ -242,12 +237,10 @@ function updateBots() {
     let tx, ty;
 
     if (threat && threatDist < 160) {
-      // убегаем
       const th = threat.segs[0];
       tx = head.x + (head.x - th.x);
       ty = head.y + (head.y - th.y);
     } else if (prey && preyDist < 100 && b.segs.length > 30) {
-      // охотимся ТОЛЬКО если бот очень большой и жертва вплотную
       const ph = prey.segs[0];
       tx = ph.x;
       ty = ph.y;
@@ -259,7 +252,6 @@ function updateBots() {
       ty = WORLD / 2;
     }
 
-    // объезд препятствий
     if (wouldCollide(b, tx, ty, all)) {
       const head2 = b.segs[0];
       const baseAng = Math.atan2(ty - head2.y, tx - head2.x);
@@ -278,8 +270,7 @@ function updateBots() {
       }
     }
 
-    // боты НЕ бустят (убрали агрессию)
-    updateSnake(b, tx, ty, false);
+    updateSnake(b, tx, ty, false, 1);
   }
 }
 
@@ -314,7 +305,6 @@ function drawSnake(s) {
     ctx.fillStyle = '#000';
     ctx.fill();
   }
-  // имя над ботом
   if (s.isBot && s.name) {
     ctx.font = '12px system-ui';
     ctx.textAlign = 'center';
@@ -365,19 +355,22 @@ function updateLeaderboard() {
   ).join('');
 }
 
-function loop() {
+function loop(now) {
+  const dt = Math.min(3, (now - lastTime) / (1000 / TARGET_FPS));
+  lastTime = now;
+
   if (alive) {
     const head = player.segs[0];
     const worldMouseX = camera.x + (mouse.x - W/2) / camera.zoom;
     const worldMouseY = camera.y + (mouse.y - H/2) / camera.zoom;
-    updateSnake(player, worldMouseX, worldMouseY, boosting);
+    updateSnake(player, worldMouseX, worldMouseY, boosting, dt);
     updateBots();
     const all = [player, ...bots];
     for (const s of all) { checkCollisions(s, all); eatFood(s); }
-    camera.x += (player.segs[0].x - camera.x) * 0.1;
-    camera.y += (player.segs[0].y - camera.y) * 0.1;
+    camera.x += (player.segs[0].x - camera.x) * 0.1 * dt;
+    camera.y += (player.segs[0].y - camera.y) * 0.1 * dt;
     const targetZoom = Math.max(0.5, 1 - player.segs.length * 0.003);
-    camera.zoom += (targetZoom - camera.zoom) * 0.02;
+    camera.zoom += (targetZoom - camera.zoom) * 0.02 * dt;
     document.getElementById('len').textContent = player.segs.length;
     updateLeaderboard();
     if (player.dead && alive) {
@@ -386,6 +379,7 @@ function loop() {
       document.getElementById('finalScore').textContent = 'Длина: ' + player.segs.length;
     }
   }
+
   ctx.fillStyle = '#0a0a12';
   ctx.fillRect(0, 0, W, H);
   ctx.save();
@@ -398,13 +392,15 @@ function loop() {
   for (const b of bots) drawSnake(b);
   drawSnake(player);
   ctx.restore();
+
   requestAnimationFrame(loop);
 }
 
 function restart() { init(); alive = true; }
 
 init();
-loop();
+requestAnimationFrame(loop);
 </script>
 </body>
 </html>
+  
