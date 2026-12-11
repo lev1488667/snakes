@@ -32,7 +32,6 @@
     position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
     color: #666; font-size: 13px; white-space: nowrap;
   }
-  /* Кнопка ускорения для телефона */
   #boostBtn {
     position: fixed; bottom: 30px; right: 30px;
     width: 80px; height: 80px; border-radius: 50%;
@@ -73,13 +72,13 @@ window.addEventListener('resize', resize);
 resize();
 
 const WORLD = 3000;
-const SEG_DIST = 8;
+const SEG_DIST = 5;          // расстояние между сегментами (меньше — тело плотнее и длиннее)
 const BASE_SPEED = 2.2;
 const BOOST_SPEED = 4.2;
 const START_LEN = 12;
 const FOOD_COUNT = 900;
 const BOT_COUNT = 8;
-const FOOD_GROWTH = 4;
+const FOOD_GROWTH = 6;       // одна точка = +6 сегментов (заметный рост)
 
 let player, bots, foods, camera, mouse, boosting, alive;
 
@@ -95,7 +94,7 @@ function makeSnake(x, y, len, color, isBot) {
 }
 
 function placeFood() {
-  return { x: rand(0, WORLD), y: rand(0, WORLD), r: rand(3, 6), hue: rand(0, 360) };
+  return { x: rand(50, WORLD-50), y: rand(50, WORLD-50), r: rand(3, 6), hue: rand(0, 360) };
 }
 
 function init() {
@@ -133,7 +132,6 @@ canvas.addEventListener('touchmove', e => {
 document.addEventListener('keydown', e => { if (e.code === 'Space') boosting = true; });
 document.addEventListener('keyup', e => { if (e.code === 'Space') boosting = false; });
 
-// Кнопка BOOST
 const boostBtn = document.getElementById('boostBtn');
 boostBtn.addEventListener('touchstart', e => { e.preventDefault(); boosting = true; }, { passive: false });
 boostBtn.addEventListener('touchend', e => { e.preventDefault(); boosting = false; }, { passive: false });
@@ -161,6 +159,7 @@ function updateSnake(s, targetX, targetY, wantBoost) {
   const nx = head.x + Math.cos(s.angle) * sp;
   const ny = head.y + Math.sin(s.angle) * sp;
 
+  // Красная граница — смерть при выходе
   if (nx < 0 || nx > WORLD || ny < 0 || ny > WORLD) { s.dead = true; return; }
 
   let px = nx, py = ny;
@@ -175,7 +174,7 @@ function updateSnake(s, targetX, targetY, wantBoost) {
   }
 }
 
-// ---- Столкновения ----
+// ---- Столкновения (смерть о тело + еда с ботов) ----
 function checkCollisions(s, allSnakes) {
   if (s.dead) return;
   const head = s.segs[0];
@@ -185,6 +184,7 @@ function checkCollisions(s, allSnakes) {
       const seg = other.segs[i];
       if (Math.hypot(head.x - seg.x, head.y - seg.y) < 10) {
         s.dead = true;
+        // с тела падает еда (в том числе с ботов)
         for (let k = 0; k < s.segs.length; k += 2) {
           foods.push({ x: s.segs[k].x, y: s.segs[k].y, r: rand(4,7), hue: rand(0,360) });
         }
@@ -194,7 +194,7 @@ function checkCollisions(s, allSnakes) {
   }
 }
 
-// ---- Еда (рост x3) ----
+// ---- Еда (рост в длину) ----
 function eatFood(s) {
   if (s.dead) return;
   const head = s.segs[0];
@@ -202,8 +202,10 @@ function eatFood(s) {
     const f = foods[i];
     if (Math.hypot(head.x - f.x, head.y - f.y) < 14) {
       foods.splice(i, 1);
+      // Добавляем FOOD_GROWTH сегментов в хвост — змейка физически удлиняется
       for (let g = 0; g < FOOD_GROWTH; g++) {
-        s.segs.push({ x: s.segs[s.segs.length-1].x, y: s.segs[s.segs.length-1].y });
+        const tail = s.segs[s.segs.length - 1];
+        s.segs.push({ x: tail.x, y: tail.y });
       }
       s.score += 10 * FOOD_GROWTH;
       foods.push(placeFood());
@@ -242,7 +244,8 @@ function drawSnake(s) {
   const head = s.segs[0];
   for (let i = s.segs.length - 1; i >= 0; i--) {
     const seg = s.segs[i];
-    const r = Math.max(5, 14 - i * 0.05);
+    // Радиус плавно уменьшается — тело вытягивается, а не комок
+    const r = Math.max(5, 13 - i * 0.04);
     ctx.beginPath();
     ctx.arc(seg.x, seg.y, r, 0, Math.PI * 2);
     ctx.fillStyle = s.color;
@@ -261,7 +264,7 @@ function drawSnake(s) {
     ctx.fillStyle = '#fff';
     ctx.fill();
     ctx.beginPath();
-    ctx.arc(ex + Math.cos(s.angle)*1.5, ey + Math.sin(s.angle)*1.5, 1.8, 0, Math.PI*2);
+    ctx.arc(ex + Math.cos(s.angle) * 1.5, ey + Math.sin(s.angle) * 1.5, 1.8, 0, Math.PI*2);
     ctx.fillStyle = '#000';
     ctx.fill();
   }
@@ -276,6 +279,16 @@ function drawFood() {
     ctx.shadowBlur = 12;
     ctx.fill();
   }
+  ctx.shadowBlur = 0;
+}
+
+// ---- Красная граница по краям карты ----
+function drawBorder() {
+  ctx.strokeStyle = '#ff2e4d';
+  ctx.lineWidth = 8;
+  ctx.shadowColor = '#ff2e4d';
+  ctx.shadowBlur = 20;
+  ctx.strokeRect(0, 0, WORLD, WORLD);
   ctx.shadowBlur = 0;
 }
 
@@ -338,6 +351,7 @@ function loop() {
   ctx.scale(camera.zoom, camera.zoom);
   ctx.translate(-camera.x, -camera.y);
   drawGrid();
+  drawBorder();
   drawFood();
   for (const b of bots) drawSnake(b);
   drawSnake(player);
