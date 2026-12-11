@@ -614,12 +614,11 @@ function eatFood(s) {
   }
 }
 
-// ---- БОТЫ v14: умеренная агрессия (охота), без кручения ----
+// ---- БОТЫ v15: настойчивые, без виляния ----
 function updateBots(dt) {
   const all = [player, ...bots];
   for (const b of bots) {
     if (b.dead) {
-      // респавн далеко от игрока
       let tries = 0, x, y;
       do {
         x = rand(400, WORLD-400);
@@ -634,47 +633,46 @@ function updateBots(dt) {
 
     const head = b.segs[0];
 
-    // 1. ЖЕРТВА: чужая змейка меньше нас и близко (радиус 200)
+    // 1. ЖЕРТВА: чужая змея меньше нас и близко (радиус 250)
     let prey = null, preyDist = 999999;
     for (const other of all) {
       if (other === b || other.dead) continue;
-      if (other.segs.length < b.segs.length * 0.85) {
+      if (other.segs.length < b.segs.length * 0.9) {
         const d = Math.hypot(head.x - other.segs[0].x, head.y - other.segs[0].y);
-        if (d < 200 && d < preyDist) { prey = other; preyDist = d; }
+        if (d < 250 && d < preyDist) { prey = other; preyDist = d; }
       }
     }
 
-    // 2. УГРОЗА: чужая змейка крупнее нас и близко (радиус 150)
+    // 2. УГРОЗА: чужая змея крупнее нас и близко (радиус 150)
     let threat = null, threatDist = 999999;
     for (const other of all) {
       if (other === b || other.dead) continue;
-      if (other.segs.length > b.segs.length * 1.1) {
+      if (other.segs.length > b.segs.length * 1.15) {
         const d = Math.hypot(head.x - other.segs[0].x, head.y - other.segs[0].y);
         if (d < 150 && d < threatDist) { threat = other; threatDist = d; }
       }
     }
 
-    // 3. ЕДА: только если нет жертвы и угрозы
+    // 3. ЕДА
     let food = null, foodDist = 999999;
     if (!prey && !threat) {
       for (const f of foods) {
         const d = Math.hypot(head.x - f.x, head.y - f.y);
-        if (d < 350 && d < foodDist) { foodDist = d; food = f; }
+        if (d < 400 && d < foodDist) { foodDist = d; food = f; }
       }
     }
 
     // 4. Цель
     let tx, ty;
     if (threat) {
-      // убегаем от крупного
       const th = threat.segs[0];
       tx = head.x + (head.x - th.x) * 2;
       ty = head.y + (head.y - th.y) * 2;
     } else if (prey) {
-      // ОХОТИМСЯ: летим наперерез жертве (на 40px вперёд по её курсу)
+      // ОХОТА: летим наперерез
       const ph = prey.segs[0];
-      tx = ph.x + Math.cos(prey.angle) * 40;
-      ty = ph.y + Math.sin(prey.angle) * 40;
+      tx = ph.x + Math.cos(prey.angle) * 60;
+      ty = ph.y + Math.sin(prey.angle) * 60;
     } else if (food) {
       tx = food.x;
       ty = food.y;
@@ -688,19 +686,21 @@ function updateBots(dt) {
       ty = head.y + Math.sin(b.wanderAngle) * 300;
     }
 
-    // 5. Плавный поворот
+    // 5. ПОВОРОТ: жёсткий, но с инерцией — бот не виляет
     const desired = Math.atan2(ty - head.y, tx - head.x);
     let diff = desired - b.angle;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
-    b.angle += Math.max(-0.06 * dt, Math.min(0.06 * dt, diff));
+    // если цель сзади — бот поворачивает быстрее (не топчется)
+    const turnSpeed = Math.abs(diff) > Math.PI / 2 ? 0.10 : 0.05;
+    b.angle += Math.max(-turnSpeed * dt, Math.min(turnSpeed * dt, diff));
 
-    // 6. Движение
-    const sp = BASE_SPEED * dt * 0.9;
+    // 6. ДВИЖЕНИЕ — всегда вперёд, никогда не стоит
+    const sp = BASE_SPEED * dt * 0.95;
     const nx = head.x + Math.cos(b.angle) * sp;
     const ny = head.y + Math.sin(b.angle) * sp;
 
-    // 7. Граница — разворот к центру
+    // 7. Граница — разворот
     if (nx < 30 || nx > WORLD - 30 || ny < 30 || ny > WORLD - 30) {
       b.angle = Math.atan2(WORLD/2 - head.y, WORLD/2 - head.x);
       b.wanderAngle = b.angle;
