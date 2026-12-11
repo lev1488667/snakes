@@ -579,7 +579,7 @@ function updateSnake(s, targetX, targetY, wantBoost, dt) {
   }
 }
 
-// ---- СТОЛКНОВЕНИЯ v23 ----
+// ---- СТОЛКНОВЕНИЯ v24 ----
 function checkCollisions(s, allSnakes) {
   if (s.dead) return;
   const head = s.segs[0];
@@ -643,7 +643,7 @@ function eatFood(s) {
   }
 }
 
-// ---- БОТЫ v23: приоритет игроку, сильное уклонение ----
+// ---- БОТЫ v24: скилловые, выбирают цель вероятностно ----
 function updateBots(dt) {
   const all = [player, ...bots];
   for (const b of bots) {
@@ -663,36 +663,46 @@ function updateBots(dt) {
     const head = b.segs[0];
     const speed = BASE_SPEED * dt * 0.95;
 
-    // 1. Приоритетная цель — ИГРОК. Если игрок жив и ближе 600px — атакуем только его.
-    let target = null, targetDist = 999999;
-    if (player && !player.dead) {
-      const dP = Math.hypot(head.x - player.segs[0].x, head.y - player.segs[0].y);
-      if (dP < 600) { target = player; targetDist = dP; }
+    // 1. Собираем всех кандидатов в радиусе 500 (игрок + другие боты)
+    let candidates = [];
+    for (const other of all) {
+      if (other === b || other.dead) continue;
+      const d = Math.hypot(head.x - other.segs[0].x, head.y - other.segs[0].y);
+      if (d < 500) candidates.push({ snake: other, dist: d });
     }
 
-    // 2. Если игрока нет рядом — ищем других ботов, но только в радиусе 200 (реже атакуют друг друга)
-    if (!target) {
-      for (const other of all) {
-        if (other === b || other.dead || other === player) continue;
-        const d = Math.hypot(head.x - other.segs[0].x, head.y - other.segs[0].y);
-        if (d < 200 && d < targetDist) { target = other; targetDist = d; }
+    // 2. Выбираем цель случайно: 60% — игрок (если он есть в кандидатах), 40% — другой бот
+    let target = null, targetDist = 999999;
+    if (candidates.length > 0) {
+      const playerCand = candidates.find(c => c.snake === player);
+      const botCands = candidates.filter(c => c.snake !== player);
+
+      if (playerCand && Math.random() < 0.6) {
+        target = player; targetDist = playerCand.dist;
+      } else if (botCands.length > 0) {
+        // ближайший бот
+        botCands.sort((a, c) => a.dist - c.dist);
+        target = botCands[0].snake;
+        targetDist = botCands[0].dist;
+      } else if (playerCand) {
+        target = player; targetDist = playerCand.dist;
       }
     }
 
-    // 3. Еда — только вплотную (30px)
+    // 3. Еда — только вплотную (25px)
     let food = null, foodDist = 999999;
     for (const f of foods) {
       const d = Math.hypot(head.x - f.x, head.y - f.y);
-      if (d < 30 && d < foodDist) { foodDist = d; food = f; }
+      if (d < 25 && d < foodDist) { foodDist = d; food = f; }
     }
 
-    // 4. Сканируем 13 направлений на безопасность (проверяем на 2 дистанциях: 25 и 50px)
+    // 4. Сканируем 15 направлений на 3 дистанциях (20, 40, 60px)
     const baseAng = b.angle;
     const safeAngles = [];
-    for (let i = -6; i <= 6; i++) {
-      const testAng = baseAng + i * 0.28;
+    for (let i = -7; i <= 7; i++) {
+      const testAng = baseAng + i * 0.25;
       let safe = true;
-      for (const dist of [25, 50]) {
+      for (const dist of [20, 40, 60]) {
         const fx = head.x + Math.cos(testAng) * dist;
         const fy = head.y + Math.sin(testAng) * dist;
         if (fx < 50 || fx > WORLD-50 || fy < 50 || fy > WORLD-50) { safe = false; break; }
@@ -700,7 +710,7 @@ function updateBots(dt) {
           if (other === b || other.dead) continue;
           for (let j = 2; j < other.segs.length; j += 2) {
             const seg = other.segs[j];
-            if (Math.hypot(fx - seg.x, fy - seg.y) < 18) { safe = false; break; }
+            if (Math.hypot(fx - seg.x, fy - seg.y) < 16) { safe = false; break; }
           }
           if (!safe) break;
         }
@@ -713,7 +723,6 @@ function updateBots(dt) {
     let chosenAng = b.angle;
     if (safeAngles.length > 0) {
       if (target) {
-        // Атака: целимся наперерез (80px вперёд по курсу цели)
         const th = target.segs[0];
         const targetAng = Math.atan2(
           th.y + Math.sin(target.angle) * 80 - head.y,
