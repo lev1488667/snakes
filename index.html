@@ -642,6 +642,7 @@ function wouldCollide(b, tx, ty, all) {
 }
 
 // ---- БОТЫ v4: с телепортом при застревании ----
+// ---- БОТЫ v5: без петель объезда + анти-кручение ----
 function updateBots(dt) {
   const all = [player, ...bots];
   for (const b of bots) {
@@ -655,125 +656,102 @@ function updateBots(dt) {
 
     const head = b.segs[0];
 
-    // ---- АНТИЗАСТРЕВАНИЕ: если голова почти не двигалась 1.5 сек — телепорт ----
-    if (!b._lastPos) b._lastPos = { x: head.x, y: head.y };
-    if (!b._stuckTime) b._stuckTime = 0;
-    const moved = Math.hypot(head.x - b._lastPos.x, head.y - b._lastPos.y);
-    if (moved < 5) {
-      b._stuckTime += dt;
-    } else {
-      b._stuckTime = 0;
-      b._lastPos = { x: head.x, y: head.y };
-    }
-    if (b._stuckTime > 90) { // 90 кадров ≈ 1.5 сек при 60fps
-      // телепорт в случайную точку, подальше от других
-      let tries = 0;
-      let newX, newY;
-      do {
-        newX = rand(300, WORLD-300);
-        newY = rand(300, WORLD-300);
-        tries++;
-      } while (tries < 10 && all.some(o => o !== b && !o.dead && Math.hypot(o.segs[0].x - newX, o.segs[0].y - newY) < 200));
-      // переносим всю змейку
+    // ---- АНТИ-КРУЧЕНИЕ: считаем накопленный поворот ----
+    if (b._lastAngle === undefined) b._lastAngle = b.angle;
+    if (b._totalTurn === undefined) b._totalTurn = 0;
+    let dAng = b.angle - b._lastAngle;
+    while (dAng > Math.PI) dAng -= Math.PI * 2;
+    while (dAng < -Math.PI) dAng += Math.PI * 2;
+    b._totalTurn += Math.abs(dAng);
+    b._lastAngle = b.angle;
+    if (b._totalTurn > Math.PI * 4) { // больше 2 полных оборотов
+      // телепорт
+      const newX = rand(300, WORLD-300);
+      const newY = rand(300, WORLD-300);
       const dx = newX - head.x;
       const dy = newY - head.y;
       for (const seg of b.segs) { seg.x += dx; seg.y += dy; }
       b.angle = rand(0, Math.PI * 2);
-      b._stuckTime = 0;
-      b._lastPos = { x: newX, y: newY };
+      b._lastAngle = b.angle;
+      b._totalTurn = 0;
       continue;
     }
-
-    // ---- Обычная логика ----
-    let danger = null, dangerDist = 999999;
-    for (const other of all) {
-      if (other === b || other.dead) continue;
-      for (let i = 2; i < other.segs.length; i += 3) {
-        const seg = other.segs[i];
-        const d = Math.hypot(head.x - seg.x, head.y - seg.y);
-        if (d < 80 && d < dangerDist) { danger = seg; dangerDist = d; }
-      }
+    // сбрасываем счётчик, если бот долго едет прямо
+    if (Math.abs(dAng) < 0.01) {
+      b._totalTurn *= 0.98;
+      if (b._totalTurn < 0.1) b._totalTurn = 0;
     }
 
+    // ---- ПРОСТАЯ ЛОГИКА: без wouldCollide, без объездов ----
+    let food = null, foodDist = 999999;
+    for (const f of foods) {
+      const d = Math.hypot(head.x - f.x, head.y - f.y);
+      if (d < 300 && d < foodDist) { foodDist = d; food = f; }
+    }
+
+    // угроза — убегаем
     let threat = null, threatDist = 999999;
     for (const other of all) {
       if (other === b || other.dead) continue;
       const oh = other.segs[0];
       const d = Math.hypot(head.x - oh.x, head.y - oh.y);
-      if (d < 150 && other.segs.length > b.segs.length * 0.8 && d < threatDist) {
+      if (d < 120 && other.segs.length > b.segs.length * 0.9 && d < threatDist) {
         threat = other; threatDist = d;
-      }
-    }
-
-    let food = null, foodDist = 999999;
-    if (!danger) {
-      for (const f of foods) {
-        const d = Math.hypot(head.x - f.x, head.y - f.y);
-        if (d < 200 && d < foodDist) { foodDist = d; food = f; }
       }
     }
 
     let tx, ty;
 
-    if (threat && threatDist < 140) {
+    if (threat) {
       const th = threat.segs[0];
-      tx = head.x + (head.x - th.x);
-      ty = head.y + (head.y - th.y);
-    }
-    else if (danger) {
-      const dx = head.x - danger.x;
-      const dy = head.y - danger.y;
-      const len = Math.hypot(dx, dy) || 1;
-      const perpX = -Math.sin(b.angle);
-      const perpY = Math.cos(b.angle);
-      const dot = (dx * perpX + dy * perpY);
-      const sign = dot > 0 ? 1 : -1;
-      tx = head.x + perpX * sign * 150 + (dx / len) * 50;
-      ty = head.y + perpY * sign * 150 + (dy / len) * 50;
-    }
-    else if (food && !wouldCollide(b, food.x, food.y, all)) {
+      tx = head.x + (head.x - th.x) * 2;
+      ty = head.y + (head.y - th.y) * 2;
+    } else if (food) {
       tx = food.x;
       ty = food.y;
-    }
-    else {
+    } else {
+      // блуждание: медленно меняем угол, не дёргаемся
       b.wanderTimer -= dt;
       if (b.wanderTimer <= 0) {
-        b.wanderAngle = rand(0, Math.PI * 2);
-        b.wanderTimer = rand(200, 400);
+        b.wanderAngle += rand(-0.5, 0.5);
+        b.wanderTimer = rand(180, 350);
       }
-      tx = head.x + Math.cos(b.wanderAngle) * 200;
-      ty = head.y + Math.sin(b.wanderAngle) * 200;
-      if (tx < 100 || tx > WORLD - 100 || ty < 100 || ty > WORLD - 100) {
-        b.wanderAngle = Math.atan2(WORLD/2 - head.y, WORLD/2 - head.x) + rand(-0.3, 0.3);
-        b.wanderTimer = rand(200, 350);
-        tx = head.x + Math.cos(b.wanderAngle) * 200;
-        ty = head.y + Math.sin(b.wanderAngle) * 200;
-      }
-    }
-
-    if (wouldCollide(b, tx, ty, all)) {
-      const baseAng = Math.atan2(ty - head.y, tx - head.x);
-      let found = false;
-      const offsets = [0.3, -0.3, 0.6, -0.6, 0.9, -0.9, 1.2, -1.2];
-      for (const off of offsets) {
-        const tryAng = baseAng + off;
-        const tryX = head.x + Math.cos(tryAng) * 80;
-        const tryY = head.y + Math.sin(tryAng) * 80;
-        if (!wouldCollide(b, tryX, tryY, all)) {
-          tx = tryX; ty = tryY; found = true; break;
-        }
-      }
-      if (!found) {
-        b.wanderAngle = b.angle + rand(-0.4, 0.4);
-        b.wanderTimer = 100;
-        tx = head.x + Math.cos(b.wanderAngle) * 100;
-        ty = head.y + Math.sin(b.wanderAngle) * 100;
+      tx = head.x + Math.cos(b.wanderAngle) * 250;
+      ty = head.y + Math.sin(b.wanderAngle) * 250;
+      if (tx < 150 || tx > WORLD - 150 || ty < 150 || ty > WORLD - 150) {
+        b.wanderAngle = Math.atan2(WORLD/2 - head.y, WORLD/2 - head.x);
+        tx = head.x + Math.cos(b.wanderAngle) * 250;
+        ty = head.y + Math.sin(b.wanderAngle) * 250;
       }
     }
 
-    updateSnake(b, tx, ty, false, dt);
+    // ограничение поворота, чтобы не дёргались
+    const desired = Math.atan2(ty - head.y, tx - head.x);
+    let diff = desired - b.angle;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    // бот поворачивает не больше 0.05 рад за кадр — плавно
+    b.angle += Math.max(-0.05 * dt, Math.min(0.05 * dt, diff));
+
+    // движение вперёд
+    const sp = BASE_SPEED * dt * 0.9;
+    const nx = head.x + Math.cos(b.angle) * sp;
+    const ny = head.y + Math.sin(b.angle) * sp;
+    if (nx < 0 || nx > WORLD || ny < 0 || ny > WORLD) { b.dead = true; continue; }
+    head.x = nx;
+    head.y = ny;
+
+    // сегменты — цепь
+    for (let i = 1; i < b.segs.length; i++) {
+      const prev = b.segs[i - 1];
+      const cur = b.segs[i];
+      const dx = cur.x - prev.x;
+      const dy = cur.y - prev.y;
+      const d = Math.hypot(dx, dy) || 1;
+      cur.x = prev.x + (dx / d) * SEG_DIST;
+      cur.y = prev.y + (dy / d) * SEG_DIST;
+    }
   }
-}
 }
 
 function drawSnake(s) {
