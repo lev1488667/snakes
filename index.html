@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-<title>Snakees</title>
+<title>Змейка</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body { background: #0a0a12; overflow: hidden; font-family: system-ui, sans-serif; touch-action: none; }
@@ -31,7 +31,6 @@
   .skinCard span { color: #ccc; font-size: 12px; }
   #closeSkin { margin-top: 20px; background: #e94560; color: #fff; border: 0; padding: 12px 30px; border-radius: 8px; font-size: 16px; cursor: pointer; }
 
-  /* Ник и таблица лидеров */
   #startScreen { position: fixed; inset: 0; background: #0a0a12ee; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; }
   #startScreen h1 { font-size: 48px; margin-bottom: 20px; color: #4ecca3; }
   #startScreen input { padding: 12px 20px; font-size: 18px; border-radius: 8px; border: 2px solid #4ecca3; background: #1a1a2e; color: #fff; margin-bottom: 16px; width: 300px; text-align: center; }
@@ -63,16 +62,14 @@
   <button id="closeSkin">Закрыть</button>
 </div>
 
-<!-- Стартовый экран с вводом ника -->
 <div id="startScreen">
-  <h1>🐍 Snakees</h1>
+  <h1>🐍 Змейка</h1>
   <input type="text" id="nickInput" maxlength="15" placeholder="Введи свой ник" />
   <button id="startBtn">Играть</button>
   <button id="allTimeBtn">🏆 Таблица лидеров</button>
   <p class="hint">Твой рекорд: <span id="startRecord">0</span></p>
 </div>
 
-<!-- Экран смерти -->
 <div id="gameover">
   <h1>Ты взорвался</h1>
   <p id="finalScore"></p>
@@ -82,7 +79,6 @@
   <button id="allTimeBtn2" style="background:#fde74c; color:#000;">🏆 Все рекорды</button>
 </div>
 
-<!-- Модалка таблицы лидеров за всё время -->
 <div id="allTimeModal">
   <h2>🏆 Лучшие игроки</h2>
   <ul id="allTimeList"></ul>
@@ -197,7 +193,6 @@ boostBtn.addEventListener('touchend', e => { e.preventDefault(); boosting = fals
 boostBtn.addEventListener('mousedown', () => boosting = true);
 boostBtn.addEventListener('mouseup', () => boosting = false);
 
-// ---- Скины ----
 function openSkinMenu() {
   const list = document.getElementById('skinList');
   list.innerHTML = '';
@@ -231,7 +226,6 @@ function closeSkinMenu() { document.getElementById('skinMenu').style.display = '
 document.getElementById('skinBtn').onclick = openSkinMenu;
 document.getElementById('closeSkin').onclick = closeSkinMenu;
 
-// ---- Стартовый экран и ник ----
 function showStartScreen() {
   document.getElementById('startScreen').style.display = 'flex';
   document.getElementById('gameover').style.display = 'none';
@@ -246,7 +240,6 @@ document.getElementById('startBtn').onclick = () => {
   init();
 };
 
-// ---- Таблица лидеров за всё время ----
 function showAllTime() {
   const list = document.getElementById('allTimeList');
   list.innerHTML = '';
@@ -278,7 +271,6 @@ function saveScore(score) {
   localStorage.setItem('snake_alltime', JSON.stringify(allTimeScores));
 }
 
-// ---- Игровая логика ----
 function getSpeed(s) {
   const lenFactor = Math.max(0.45, 1 - (s.segs.length - START_LEN) * 0.004);
   const base = s.boost ? BOOST_SPEED : BASE_SPEED;
@@ -556,6 +548,12 @@ function updateLeaderboard() {
 }
 
 function loop(now) {
+  // защита от запуска до инициализации
+  if (!player || !camera) {
+    requestAnimationFrame(loop);
+    return;
+  }
+
   const dt = Math.min(3, (now - lastTime) / (1000 / TARGET_FPS));
   lastTime = now;
 
@@ -604,7 +602,6 @@ function restart() {
   init();
 }
 
-// Стартуем с экрана ввода ника
 showStartScreen();
 requestAnimationFrame(loop);
 </script>
