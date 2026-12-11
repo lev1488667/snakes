@@ -579,6 +579,7 @@ function updateSnake(s, targetX, targetY, wantBoost, dt) {
   }
 }
 
+// ---- СТОЛКНОВЕНИЯ: голова каждой змейки обо ВСЕ сегменты других ----
 function checkCollisions(s, allSnakes) {
   if (s.dead) return;
   const head = s.segs[0];
@@ -589,7 +590,9 @@ function checkCollisions(s, allSnakes) {
       if (Math.hypot(head.x - seg.x, head.y - seg.y) < 14) {
         s.dead = true;
         if (other === player && s.isBot) gameStats.botsKilled++;
-        for (let k = 0; k < s.segs.length; k += 2) foods.push({ x: s.segs[k].x, y: s.segs[k].y, r: rand(4,7), hue: rand(0,360) });
+        for (let k = 0; k < s.segs.length; k += 2) {
+          foods.push({ x: s.segs[k].x, y: s.segs[k].y, r: rand(4,7), hue: rand(0,360) });
+        }
         return;
       }
     }
@@ -614,7 +617,7 @@ function eatFood(s) {
   }
 }
 
-// ---- БОТЫ v16: без охоты, без кручения ----
+// ---- БОТЫ v17: едут прямо, не крутятся, сталкиваются ----
 function updateBots(dt) {
   const all = [player, ...bots];
   for (const b of bots) {
@@ -636,7 +639,7 @@ function updateBots(dt) {
     let food = null, foodDist = 999999;
     for (const f of foods) {
       const d = Math.hypot(head.x - f.x, head.y - f.y);
-      if (d < 250 && d < foodDist) { foodDist = d; food = f; }
+      if (d < 200 && d < foodDist) { foodDist = d; food = f; }
     }
 
     let tx, ty;
@@ -644,20 +647,15 @@ function updateBots(dt) {
       tx = food.x;
       ty = food.y;
     } else {
-      b.wanderTimer -= dt;
-      if (b.wanderTimer <= 0) {
-        b.wanderAngle = rand(0, Math.PI * 2);
-        b.wanderTimer = rand(120, 240);
-      }
-      tx = head.x + Math.cos(b.wanderAngle) * 300;
-      ty = head.y + Math.sin(b.wanderAngle) * 300;
+      tx = head.x + Math.cos(b.angle) * 300;
+      ty = head.y + Math.sin(b.angle) * 300;
     }
 
     const desired = Math.atan2(ty - head.y, tx - head.x);
     let diff = desired - b.angle;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
-    b.angle += Math.max(-0.04 * dt, Math.min(0.04 * dt, diff));
+    b.angle += Math.max(-0.03 * dt, Math.min(0.03 * dt, diff));
 
     const sp = BASE_SPEED * dt * 0.9;
     const nx = head.x + Math.cos(b.angle) * sp;
@@ -665,8 +663,6 @@ function updateBots(dt) {
 
     if (nx < 30 || nx > WORLD - 30 || ny < 30 || ny > WORLD - 30) {
       b.angle = Math.atan2(WORLD/2 - head.y, WORLD/2 - head.x);
-      b.wanderAngle = b.angle;
-      b.wanderTimer = 150;
       continue;
     }
 
