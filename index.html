@@ -71,7 +71,9 @@ function makeSnake(x, y, len, color, isBot, name) {
   return {
     segs, angle: rand(0, Math.PI * 2), color, isBot,
     name: name || (isBot ? randomBotName() : 'Ты'),
-    boost: false, dead: false, score: 0
+    boost: false, dead: false, score: 0,
+    wanderAngle: rand(0, Math.PI * 2),   // направление блуждания бота
+    wanderTimer: 0                        // сколько ещё идти в этом направлении
   };
 }
 
@@ -109,6 +111,13 @@ boostBtn.addEventListener('touchend', e => { e.preventDefault(); boosting = fals
 boostBtn.addEventListener('mousedown', () => boosting = true);
 boostBtn.addEventListener('mouseup', () => boosting = false);
 
+// ---- Скорость зависит от длины: чем длиннее, тем медленнее ----
+function getSpeed(s) {
+  const lenFactor = Math.max(0.45, 1 - (s.segs.length - START_LEN) * 0.004);
+  const base = s.boost ? BOOST_SPEED : BASE_SPEED;
+  return base * lenFactor;
+}
+
 function updateSnake(s, targetX, targetY, wantBoost, dt) {
   if (s.dead) return;
   const head = s.segs[0];
@@ -124,7 +133,7 @@ function updateSnake(s, targetX, targetY, wantBoost, dt) {
     if (Math.random() < 0.3) foods.push({ x: head.x + rand(-10,10), y: head.y + rand(-10,10), r: 4, hue: rand(0,360) });
   }
 
-  const sp = (s.boost ? BOOST_SPEED : BASE_SPEED) * dt;
+  const sp = getSpeed(s) * dt;
   const nx = head.x + Math.cos(s.angle) * sp;
   const ny = head.y + Math.sin(s.angle) * sp;
 
@@ -208,12 +217,14 @@ function updateBots(dt) {
 
     const head = b.segs[0];
 
+    // ближайшая еда
     let food = null, foodDist = 999999;
     for (const f of foods) {
       const d = Math.hypot(head.x - f.x, head.y - f.y);
-      if (d < foodDist) { foodDist = d; food = f; }
+      if (d < 400 && d < foodDist) { foodDist = d; food = f; } // видит еду только в радиусе 400
     }
 
+    // угроза: кто-то крупнее и близко
     let threat = null, threatDist = 999999;
     for (const other of all) {
       if (other === b || other.dead) continue;
@@ -224,6 +235,7 @@ function updateBots(dt) {
       }
     }
 
+    // жертва: кто-то меньше и очень близко
     let prey = null, preyDist = 999999;
     for (const other of all) {
       if (other === b || other.dead) continue;
@@ -237,21 +249,38 @@ function updateBots(dt) {
     let tx, ty;
 
     if (threat && threatDist < 160) {
+      // убегаем от угрозы
       const th = threat.segs[0];
       tx = head.x + (head.x - th.x);
       ty = head.y + (head.y - th.y);
     } else if (prey && preyDist < 100 && b.segs.length > 30) {
+      // охотимся (редко)
       const ph = prey.segs[0];
       tx = ph.x;
       ty = ph.y;
     } else if (food) {
+      // едим, если еда близко
       tx = food.x;
       ty = food.y;
     } else {
-      tx = WORLD / 2;
-      ty = WORLD / 2;
+      // БЛУЖДАНИЕ: меняем направление каждые 2-5 секунд, идём по карте
+      b.wanderTimer -= dt;
+      if (b.wanderTimer <= 0) {
+        b.wanderAngle = rand(0, Math.PI * 2);
+        b.wanderTimer = rand(120, 300); // 2-5 секунд при 60 fps
+      }
+      tx = head.x + Math.cos(b.wanderAngle) * 200;
+      ty = head.y + Math.sin(b.wanderAngle) * 200;
+      // не выходим за границу при блуждании
+      if (tx < 100 || tx > WORLD - 100 || ty < 100 || ty > WORLD - 100) {
+        b.wanderAngle = Math.atan2(WORLD/2 - head.y, WORLD/2 - head.x) + rand(-0.5, 0.5);
+        b.wanderTimer = rand(120, 240);
+        tx = head.x + Math.cos(b.wanderAngle) * 200;
+        ty = head.y + Math.sin(b.wanderAngle) * 200;
+      }
     }
 
+    // объезд препятствий
     if (wouldCollide(b, tx, ty, all)) {
       const head2 = b.segs[0];
       const baseAng = Math.atan2(ty - head2.y, tx - head2.x);
