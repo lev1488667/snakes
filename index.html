@@ -579,7 +579,7 @@ function updateSnake(s, targetX, targetY, wantBoost, dt) {
   }
 }
 
-// ---- СТОЛКНОВЕНИЯ v24 ----
+// ---- СТОЛКНОВЕНИЯ v25 ----
 function checkCollisions(s, allSnakes) {
   if (s.dead) return;
   const head = s.segs[0];
@@ -643,7 +643,7 @@ function eatFood(s) {
   }
 }
 
-// ---- БОТЫ v24: скилловые, выбирают цель вероятностно ----
+// ---- БОТЫ v25: максимальный скилл — раннее уклонение, агрессивная атака ----
 function updateBots(dt) {
   const all = [player, ...bots];
   for (const b of bots) {
@@ -663,15 +663,15 @@ function updateBots(dt) {
     const head = b.segs[0];
     const speed = BASE_SPEED * dt * 0.95;
 
-    // 1. Собираем всех кандидатов в радиусе 500 (игрок + другие боты)
+    // 1. Кандидаты в цели (в радиусе 600)
     let candidates = [];
     for (const other of all) {
       if (other === b || other.dead) continue;
       const d = Math.hypot(head.x - other.segs[0].x, head.y - other.segs[0].y);
-      if (d < 500) candidates.push({ snake: other, dist: d });
+      if (d < 600) candidates.push({ snake: other, dist: d });
     }
 
-    // 2. Выбираем цель случайно: 60% — игрок (если он есть в кандидатах), 40% — другой бот
+    // 2. Выбор цели: 60% игрок, 40% бот
     let target = null, targetDist = 999999;
     if (candidates.length > 0) {
       const playerCand = candidates.find(c => c.snake === player);
@@ -680,7 +680,6 @@ function updateBots(dt) {
       if (playerCand && Math.random() < 0.6) {
         target = player; targetDist = playerCand.dist;
       } else if (botCands.length > 0) {
-        // ближайший бот
         botCands.sort((a, c) => a.dist - c.dist);
         target = botCands[0].snake;
         targetDist = botCands[0].dist;
@@ -689,28 +688,28 @@ function updateBots(dt) {
       }
     }
 
-    // 3. Еда — только вплотную (25px)
+    // 3. Еда — вплотную (20px)
     let food = null, foodDist = 999999;
     for (const f of foods) {
       const d = Math.hypot(head.x - f.x, head.y - f.y);
-      if (d < 25 && d < foodDist) { foodDist = d; food = f; }
+      if (d < 20 && d < foodDist) { foodDist = d; food = f; }
     }
 
-    // 4. Сканируем 15 направлений на 3 дистанциях (20, 40, 60px)
+    // 4. РАННЕЕ УКЛОНЕНИЕ: сканируем 21 направление на 4 дистанциях (30, 60, 90, 120px)
     const baseAng = b.angle;
     const safeAngles = [];
-    for (let i = -7; i <= 7; i++) {
-      const testAng = baseAng + i * 0.25;
+    for (let i = -10; i <= 10; i++) {
+      const testAng = baseAng + i * 0.2;
       let safe = true;
-      for (const dist of [20, 40, 60]) {
+      for (const dist of [30, 60, 90, 120]) {
         const fx = head.x + Math.cos(testAng) * dist;
         const fy = head.y + Math.sin(testAng) * dist;
-        if (fx < 50 || fx > WORLD-50 || fy < 50 || fy > WORLD-50) { safe = false; break; }
+        if (fx < 80 || fx > WORLD-80 || fy < 80 || fy > WORLD-80) { safe = false; break; }
         for (const other of all) {
           if (other === b || other.dead) continue;
           for (let j = 2; j < other.segs.length; j += 2) {
             const seg = other.segs[j];
-            if (Math.hypot(fx - seg.x, fy - seg.y) < 16) { safe = false; break; }
+            if (Math.hypot(fx - seg.x, fy - seg.y) < 18) { safe = false; break; }
           }
           if (!safe) break;
         }
@@ -723,10 +722,11 @@ function updateBots(dt) {
     let chosenAng = b.angle;
     if (safeAngles.length > 0) {
       if (target) {
+        // АГРЕССИВНАЯ АТАКА: наперерез на 150px вперёд
         const th = target.segs[0];
         const targetAng = Math.atan2(
-          th.y + Math.sin(target.angle) * 80 - head.y,
-          th.x + Math.cos(target.angle) * 80 - head.x
+          th.y + Math.sin(target.angle) * 150 - head.y,
+          th.x + Math.cos(target.angle) * 150 - head.x
         );
         let best = safeAngles[0], bestDiff = 999;
         for (const a of safeAngles) {
@@ -750,11 +750,11 @@ function updateBots(dt) {
       }
     }
 
-    // 6. Поворот
+    // 6. Поворот (быстрый)
     let diff = chosenAng - b.angle;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
-    b.angle += Math.max(-0.15 * dt, Math.min(0.15 * dt, diff));
+    b.angle += Math.max(-0.20 * dt, Math.min(0.20 * dt, diff));
 
     // 7. Движение
     const nx = head.x + Math.cos(b.angle) * speed;
