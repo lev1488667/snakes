@@ -579,15 +579,17 @@ function updateSnake(s, targetX, targetY, wantBoost, dt) {
   }
 }
 
-// ---- СТОЛКНОВЕНИЯ: голова каждой змейки обо ВСЕ сегменты других ----
+// ---- СТОЛКНОВЕНИЯ v21: голова о тело в обе стороны + голова о голову ----
 function checkCollisions(s, allSnakes) {
   if (s.dead) return;
   const head = s.segs[0];
   for (const other of allSnakes) {
     if (other === s || other.dead) continue;
+
+    // 1. Голова s о тело other
     for (let i = 2; i < other.segs.length; i++) {
       const seg = other.segs[i];
-      if (Math.hypot(head.x - seg.x, head.y - seg.y) < 14) {
+      if (Math.hypot(head.x - seg.x, head.y - seg.y) < 16) {
         s.dead = true;
         if (other === player && s.isBot) gameStats.botsKilled++;
         for (let k = 0; k < s.segs.length; k += 2) {
@@ -595,6 +597,33 @@ function checkCollisions(s, allSnakes) {
         }
         return;
       }
+    }
+
+    // 2. Голова other о тело s
+    const otherHead = other.segs[0];
+    for (let i = 2; i < s.segs.length; i++) {
+      const seg = s.segs[i];
+      if (Math.hypot(otherHead.x - seg.x, otherHead.y - seg.y) < 16) {
+        other.dead = true;
+        if (s === player && other.isBot) gameStats.botsKilled++;
+        for (let k = 0; k < other.segs.length; k += 2) {
+          foods.push({ x: other.segs[k].x, y: other.segs[k].y, r: rand(4,7), hue: rand(0,360) });
+        }
+        return;
+      }
+    }
+
+    // 3. Голова о голову
+    if (Math.hypot(head.x - otherHead.x, head.y - otherHead.y) < 20) {
+      s.dead = true;
+      other.dead = true;
+      for (let k = 0; k < s.segs.length; k += 2) {
+        foods.push({ x: s.segs[k].x, y: s.segs[k].y, r: rand(4,7), hue: rand(0,360) });
+      }
+      for (let k = 0; k < other.segs.length; k += 2) {
+        foods.push({ x: other.segs[k].x, y: other.segs[k].y, r: rand(4,7), hue: rand(0,360) });
+      }
+      return;
     }
   }
 }
@@ -617,7 +646,7 @@ function eatFood(s) {
   }
 }
 
-// ---- БОТЫ v20: очень агрессивные, слабая реакция на еду, уклонение ----
+// ---- БОТЫ v21: максимальная агрессия ----
 function updateBots(dt) {
   const all = [player, ...bots];
   for (const b of bots) {
@@ -636,90 +665,63 @@ function updateBots(dt) {
 
     const head = b.segs[0];
 
-    // 1. АГРО: ищем ЛЮБУЮ змейку (даже крупнее) в радиусе 400
     let prey = null, preyDist = 999999;
     for (const other of all) {
       if (other === b || other.dead) continue;
       const d = Math.hypot(head.x - other.segs[0].x, head.y - other.segs[0].y);
-      if (d < 400 && d < preyDist) { prey = other; preyDist = d; }
+      if (d < 500 && d < preyDist) { prey = other; preyDist = d; }
     }
 
-    // 2. УГРОЗА: кто-то значительно крупнее (в 1.5 раза) и вплотную (100px)
-    let threat = null, threatDist = 999999;
-    for (const other of all) {
-      if (other === b || other.dead) continue;
-      if (other.segs.length > b.segs.length * 1.5) {
-        const d = Math.hypot(head.x - other.segs[0].x, head.y - other.segs[0].y);
-        if (d < 100 && d < threatDist) { threat = other; threatDist = d; }
-      }
-    }
-
-    // 3. ЕДА: замечаем, но только если очень близко (80px) — слабая реакция
     let food = null, foodDist = 999999;
     for (const f of foods) {
       const d = Math.hypot(head.x - f.x, head.y - f.y);
-      if (d < 80 && d < foodDist) { foodDist = d; food = f; }
+      if (d < 50 && d < foodDist) { foodDist = d; food = f; }
     }
 
-    // 4. Проверка: не врежемся ли мы, если поедем прямо (30px вперёд)
     let dangerAhead = false;
     let nearestSeg = null, nearestSegDist = 999999;
     for (const other of all) {
       if (other === b || other.dead) continue;
       for (let i = 2; i < other.segs.length; i += 2) {
         const seg = other.segs[i];
-        const fx = head.x + Math.cos(b.angle) * 30;
-        const fy = head.y + Math.sin(b.angle) * 30;
-        const dAhead = Math.hypot(fx - seg.x, fy - seg.y);
-        if (dAhead < 20) dangerAhead = true;
+        const fx = head.x + Math.cos(b.angle) * 25;
+        const fy = head.y + Math.sin(b.angle) * 25;
+        if (Math.hypot(fx - seg.x, fy - seg.y) < 18) dangerAhead = true;
         const d = Math.hypot(head.x - seg.x, head.y - seg.y);
-        if (d < 100 && d < nearestSegDist) { nearestSeg = seg; nearestSegDist = d; }
+        if (d < 80 && d < nearestSegDist) { nearestSeg = seg; nearestSegDist = d; }
       }
     }
 
-    // 5. Цель
     let tx, ty;
-    if (threat) {
-      // убегаем только от реально крупных и вплотную
-      const th = threat.segs[0];
-      tx = head.x + (head.x - th.x) * 2;
-      ty = head.y + (head.y - th.y) * 2;
-    } else if (prey) {
-      // АГРО: летим наперерез ЛЮБОЙ змейке, даже крупной
+    if (prey) {
       const ph = prey.segs[0];
-      tx = ph.x + Math.cos(prey.angle) * 60;
-      ty = ph.y + Math.sin(prey.angle) * 60;
+      tx = ph.x + Math.cos(prey.angle) * 70;
+      ty = ph.y + Math.sin(prey.angle) * 70;
     } else if (food) {
-      // еда — слабый приоритет, только если никого нет
       tx = food.x;
       ty = food.y;
     } else {
-      // никого нет — едем прямо
       tx = head.x + Math.cos(b.angle) * 300;
       ty = head.y + Math.sin(b.angle) * 300;
     }
 
-    // 6. УКЛОНЕНИЕ: если впереди опасно — резко уходим в сторону
     if (dangerAhead && nearestSeg) {
       const awayAng = Math.atan2(head.y - nearestSeg.y, head.x - nearestSeg.x);
       tx = head.x + Math.cos(awayAng) * 200;
       ty = head.y + Math.sin(awayAng) * 200;
     }
 
-    // 7. Поворот (быстрый, чтобы успевать уклоняться)
     const desired = Math.atan2(ty - head.y, tx - head.x);
     let diff = desired - b.angle;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
-    const turnSpeed = dangerAhead ? 0.15 : 0.08;
+    const turnSpeed = dangerAhead ? 0.18 : 0.10;
     b.angle += Math.max(-turnSpeed * dt, Math.min(turnSpeed * dt, diff));
 
-    // 8. Движение
-    const sp = BASE_SPEED * dt * 0.95;
+    const sp = BASE_SPEED * dt * 1.0;
     const nx = head.x + Math.cos(b.angle) * sp;
     const ny = head.y + Math.sin(b.angle) * sp;
 
-    // 9. Граница
     if (nx < 40 || nx > WORLD - 40 || ny < 40 || ny > WORLD - 40) {
       b.angle = Math.atan2(WORLD/2 - head.y, WORLD/2 - head.x);
       continue;
@@ -728,7 +730,6 @@ function updateBots(dt) {
     head.x = nx;
     head.y = ny;
 
-    // 10. Сегменты
     for (let i = 1; i < b.segs.length; i++) {
       const prev = b.segs[i - 1];
       const cur = b.segs[i];
@@ -740,6 +741,7 @@ function updateBots(dt) {
     }
   }
 }
+
 function drawSnake(s) {
   if (s.dead) return;
   const head = s.segs[0];
