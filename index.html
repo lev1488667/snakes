@@ -614,12 +614,12 @@ function eatFood(s) {
   }
 }
 
-// ---- БОТЫ v13: симуляция пути (как в slither.io ботах) ----
+// ---- БОТЫ v14: умеренная агрессия (охота), без кручения ----
 function updateBots(dt) {
   const all = [player, ...bots];
   for (const b of bots) {
     if (b.dead) {
-      // респавн в случайной точке, далеко от игрока
+      // респавн далеко от игрока
       let tries = 0, x, y;
       do {
         x = rand(400, WORLD-400);
@@ -634,31 +634,29 @@ function updateBots(dt) {
 
     const head = b.segs[0];
 
-    // 1. Опасность: тело в радиусе 80
-    let danger = false;
+    // 1. ЖЕРТВА: чужая змейка меньше нас и близко (радиус 200)
+    let prey = null, preyDist = 999999;
     for (const other of all) {
       if (other === b || other.dead) continue;
-      for (let i = 2; i < other.segs.length; i += 3) {
-        if (Math.hypot(head.x - other.segs[i].x, head.y - other.segs[i].y) < 80) {
-          danger = true; break;
-        }
+      if (other.segs.length < b.segs.length * 0.85) {
+        const d = Math.hypot(head.x - other.segs[0].x, head.y - other.segs[0].y);
+        if (d < 200 && d < preyDist) { prey = other; preyDist = d; }
       }
-      if (danger) break;
     }
 
-    // 2. Угроза: крупный чужой рядом
+    // 2. УГРОЗА: чужая змейка крупнее нас и близко (радиус 150)
     let threat = null, threatDist = 999999;
     for (const other of all) {
       if (other === b || other.dead) continue;
-      const d = Math.hypot(head.x - other.segs[0].x, head.y - other.segs[0].y);
-      if (d < 130 && other.segs.length > b.segs.length * 0.9 && d < threatDist) {
-        threat = other; threatDist = d;
+      if (other.segs.length > b.segs.length * 1.1) {
+        const d = Math.hypot(head.x - other.segs[0].x, head.y - other.segs[0].y);
+        if (d < 150 && d < threatDist) { threat = other; threatDist = d; }
       }
     }
 
-    // 3. Еда: только если не опасно
+    // 3. ЕДА: только если нет жертвы и угрозы
     let food = null, foodDist = 999999;
-    if (!danger) {
+    if (!prey && !threat) {
       for (const f of foods) {
         const d = Math.hypot(head.x - f.x, head.y - f.y);
         if (d < 350 && d < foodDist) { foodDist = d; food = f; }
@@ -668,13 +666,15 @@ function updateBots(dt) {
     // 4. Цель
     let tx, ty;
     if (threat) {
+      // убегаем от крупного
       const th = threat.segs[0];
       tx = head.x + (head.x - th.x) * 2;
       ty = head.y + (head.y - th.y) * 2;
-    } else if (danger) {
-      // просто едем прямо, не пытаемся объехать (это и вызывало кручение)
-      tx = head.x + Math.cos(b.angle) * 200;
-      ty = head.y + Math.sin(b.angle) * 200;
+    } else if (prey) {
+      // ОХОТИМСЯ: летим наперерез жертве (на 40px вперёд по её курсу)
+      const ph = prey.segs[0];
+      tx = ph.x + Math.cos(prey.angle) * 40;
+      ty = ph.y + Math.sin(prey.angle) * 40;
     } else if (food) {
       tx = food.x;
       ty = food.y;
