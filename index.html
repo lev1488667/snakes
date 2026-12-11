@@ -652,54 +652,37 @@ function findSafeSpawn(b) {
   return { x: rand(400, WORLD-400), y: rand(400, WORLD-400) };
 }
 
+// ---- БОТЫ v10: без телепортов, простое блуждание ----
 function updateBots(dt) {
   const all = [player, ...bots];
   for (const b of bots) {
     if (b.dead) {
+      // респавн в случайной точке, далеко от игрока
       if (Math.random() < 0.03) {
-        const pos = findSafeSpawn(b);
-        const nb = makeSnake(pos.x, pos.y, rand(8, 15), b.color, true, randomBotName());
+        let tries = 0;
+        let x, y;
+        do {
+          x = rand(400, WORLD-400);
+          y = rand(400, WORLD-400);
+          tries++;
+        } while (tries < 20 && player && !player.dead &&
+                 Math.hypot(player.segs[0].x - x, player.segs[0].y - y) < 700);
+        const nb = makeSnake(x, y, rand(8, 15), b.color, true, randomBotName());
         Object.assign(b, nb);
-        b._history = [];
       }
       continue;
     }
 
     const head = b.segs[0];
 
-    // рядом ли игрок
-    let playerNear = false;
-    if (player && !player.dead) {
-      const dP = Math.hypot(head.x - player.segs[0].x, head.y - player.segs[0].y);
-      if (dP < 600) playerNear = true;
-    }
-
-    // анти-кручение: 3 сек, только если игрок далеко
-    if (!b._history) b._history = [];
-    b._history.push({ x: head.x, y: head.y });
-    if (b._history.length > 180) b._history.shift();
-
-    if (b._history.length >= 180 && !playerNear) {
-      const old = b._history[0];
-      const dist = Math.hypot(head.x - old.x, head.y - old.y);
-      if (dist < 150) {
-        const pos = findSafeSpawn(b);
-        const dx = pos.x - head.x;
-        const dy = pos.y - head.y;
-        for (const seg of b.segs) { seg.x += dx; seg.y += dy; }
-        b.angle = rand(0, Math.PI * 2);
-        b._history = [];
-        continue;
-      }
-    }
-
-    // логика
+    // 1. Ближайшая еда (радиус 400)
     let food = null, foodDist = 999999;
     for (const f of foods) {
       const d = Math.hypot(head.x - f.x, head.y - f.y);
-      if (d < 350 && d < foodDist) { foodDist = d; food = f; }
+      if (d < 400 && d < foodDist) { foodDist = d; food = f; }
     }
 
+    // 2. Угроза: чужой крупный рядом (убегаем)
     let threat = null, threatDist = 999999;
     for (const other of all) {
       if (other === b || other.dead) continue;
@@ -710,8 +693,8 @@ function updateBots(dt) {
       }
     }
 
+    // 3. Цель
     let tx, ty;
-
     if (threat) {
       const th = threat.segs[0];
       tx = head.x + (head.x - th.x) * 2;
@@ -720,44 +703,40 @@ function updateBots(dt) {
       tx = food.x;
       ty = food.y;
     } else {
+      // блуждание: плавно меняем угол раз в 3-6 сек
       b.wanderTimer -= dt;
       if (b.wanderTimer <= 0) {
-        b.wanderAngle += rand(-0.6, 0.6);
-        b.wanderTimer = rand(300, 600);
+        b.wanderAngle = rand(0, Math.PI * 2);
+        b.wanderTimer = rand(180, 360);
       }
       tx = head.x + Math.cos(b.wanderAngle) * 300;
       ty = head.y + Math.sin(b.wanderAngle) * 300;
-      if (tx < 200 || tx > WORLD - 200 || ty < 200 || ty > WORLD - 200) {
-        b.wanderAngle = Math.atan2(WORLD/2 - head.y, WORLD/2 - head.x);
-        b.wanderTimer = rand(300, 600);
-        tx = head.x + Math.cos(b.wanderAngle) * 300;
-        ty = head.y + Math.sin(b.wanderAngle) * 300;
-      }
     }
 
-    // плавный поворот
+    // 4. Плавный поворот к цели
     const desired = Math.atan2(ty - head.y, tx - head.x);
     let diff = desired - b.angle;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
-    b.angle += Math.max(-0.05 * dt, Math.min(0.05 * dt, diff));
+    b.angle += Math.max(-0.06 * dt, Math.min(0.06 * dt, diff));
 
-    // движение
+    // 5. Движение
     const sp = BASE_SPEED * dt * 0.9;
     const nx = head.x + Math.cos(b.angle) * sp;
     const ny = head.y + Math.sin(b.angle) * sp;
 
-    if (nx < 20 || nx > WORLD - 20 || ny < 20 || ny > WORLD - 20) {
+    // 6. Граница — плавный разворот к центру
+    if (nx < 30 || nx > WORLD - 30 || ny < 30 || ny > WORLD - 30) {
       b.angle = Math.atan2(WORLD/2 - head.y, WORLD/2 - head.x);
       b.wanderAngle = b.angle;
-      b.wanderTimer = 300;
+      b.wanderTimer = 200;
       continue;
     }
 
     head.x = nx;
     head.y = ny;
 
-    // сегменты
+    // 7. Сегменты
     for (let i = 1; i < b.segs.length; i++) {
       const prev = b.segs[i - 1];
       const cur = b.segs[i];
@@ -769,7 +748,6 @@ function updateBots(dt) {
     }
   }
 }
-
 function drawSnake(s) {
   if (s.dead) return;
   const head = s.segs[0];
