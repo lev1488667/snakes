@@ -579,7 +579,7 @@ function updateSnake(s, targetX, targetY, wantBoost, dt) {
   }
 }
 
-// ---- СТОЛКНОВЕНИЯ v27 ----
+// ---- СТОЛКНОВЕНИЯ v28 ----
 function checkCollisions(s, allSnakes) {
   if (s.dead) return;
   const head = s.segs[0];
@@ -643,7 +643,7 @@ function eatFood(s) {
   }
 }
 
-// ---- БОТЫ v27: МАКСИМАЛЬНАЯ МОЩНОСТЬ, 50/50 ----
+// ---- БОТЫ v28: не повторяют движения, перерезают путь ----
 function updateBots(dt) {
   const all = [player, ...bots];
   for (const b of bots) {
@@ -663,7 +663,7 @@ function updateBots(dt) {
     const head = b.segs[0];
     const speed = BASE_SPEED * dt * 0.95;
 
-    // 1. Кандидаты (радиус 900 — максимум)
+    // 1. Кандидаты
     let candidates = [];
     for (const other of all) {
       if (other === b || other.dead) continue;
@@ -722,12 +722,14 @@ function updateBots(dt) {
     let chosenAng = b.angle;
     if (safeAngles.length > 0) {
       if (target) {
-        // МАКСИМАЛЬНАЯ АТАКА: наперерез 500px
+        // ПЕРЕРЕЗАТЬ ПУТЬ, а не ехать следом: целимся в БОК от цели
         const th = target.segs[0];
-        const targetAng = Math.atan2(
-          th.y + Math.sin(target.angle) * 500 - head.y,
-          th.x + Math.cos(target.angle) * 500 - head.x
-        );
+        // перпендикуляр к курсу цели
+        const sideAng = target.angle + (Math.random() < 0.5 ? Math.PI/2 : -Math.PI/2);
+        // точка в 150px вбок от головы цели
+        const cutX = th.x + Math.cos(sideAng) * 150;
+        const cutY = th.y + Math.sin(sideAng) * 150;
+        const targetAng = Math.atan2(cutY - head.y, cutX - head.x);
         let best = safeAngles[0], bestDiff = 999;
         for (const a of safeAngles) {
           let d = Math.abs(a - targetAng);
