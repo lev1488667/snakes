@@ -8,24 +8,66 @@
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body { background: #0a0a12; overflow: hidden; font-family: system-ui, sans-serif; touch-action: none; }
   canvas { display: block; }
-  #ui { position: fixed; top: 16px; left: 16px; color: #fff; font-size: 18px; text-shadow: 0 0 8px #000; pointer-events: none; }
-  #leaderboard { position: fixed; top: 16px; right: 16px; color: #fff; font-size: 14px; text-align: right; text-shadow: 0 0 8px #000; pointer-events: none; line-height: 1.6; }
-  #gameover { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; background: #000a; color: #fff; text-align: center; z-index: 10; }
-  #gameover h1 { font-size: 42px; margin-bottom: 12px; }
-  #gameover p { font-size: 20px; margin-bottom: 8px; color: #aaa; }
-  #gameover .record { font-size: 24px; color: #4ecca3; margin-bottom: 24px; }
-  #gameover button { background: #e94560; color: #fff; border: 0; padding: 14px 36px; border-radius: 10px; font-size: 18px; cursor: pointer; margin-top: 10px; }
+  #ui { position: fixed; top: 16px; left: 16px; color: #fff; font-size: 18px; text-shadow: 0 0 8px #000; pointer-events: none; z-index: 3; }
+  #leaderboard { position: fixed; top: 16px; right: 16px; color: #fff; font-size: 14px; text-align: right; text-shadow: 0 0 8px #000; pointer-events: none; line-height: 1.6; z-index: 3; }
   #hint { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); color: #666; font-size: 13px; white-space: nowrap; }
   #boostBtn { position: fixed; bottom: 30px; right: 30px; width: 80px; height: 80px; border-radius: 50%; background: #e94560cc; border: 3px solid #fff; color: #fff; font-size: 14px; font-weight: bold; display: none; align-items: center; justify-content: center; touch-action: none; z-index: 5; }
   #boostBtn:active { background: #ff6b81; transform: scale(0.95); }
 
-  #skinBtn { position: fixed; bottom: 30px; left: 30px; width: 80px; height: 80px; border-radius: 50%; background: #a06cd5cc; border: 3px solid #fff; color: #fff; font-size: 28px; display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 5; }
-  #skinBtn:active { transform: scale(0.95); }
+  /* Нижние кнопки навигации */
+  #bottomNav {
+    position: fixed; bottom: 30px; left: 30px;
+    display: flex; flex-direction: column; gap: 12px; z-index: 15;
+  }
+  .navBtn {
+    width: 80px; height: 80px; border-radius: 50%;
+    border: 3px solid #fff; color: #fff; font-size: 14px; font-weight: bold;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    cursor: pointer; gap: 2px;
+  }
+  .navBtn:active { transform: scale(0.95); }
+  #profileNavBtn { background: #5bc0ebcc; }
+  #playNavBtn { background: #4ecca3cc; }
+  .navBtn span:first-child { font-size: 26px; line-height: 1; }
+  .navBtn span:last-child { font-size: 11px; }
 
-  #profileBtn { position: fixed; bottom: 130px; left: 30px; width: 80px; height: 80px; border-radius: 50%; background: #5bc0ebcc; border: 3px solid #fff; color: #fff; font-size: 28px; display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 5; }
-  #profileBtn:active { transform: scale(0.95); }
+  /* Экраны меню */
+  .screen {
+    position: fixed; inset: 0; background: #0a0a12f2;
+    z-index: 30; display: none; flex-direction: column;
+    align-items: center; justify-content: center; color: #fff;
+    padding: 20px; overflow-y: auto;
+  }
+  .screen.active { display: flex; }
+  .screen h1 { font-size: 42px; margin-bottom: 20px; color: #4ecca3; }
+  .screen h2 { font-size: 28px; margin-bottom: 16px; color: #5bc0eb; }
 
-  #skinMenu { position: fixed; inset: 0; background: #000d; z-index: 20; display: none; flex-direction: column; align-items: center; padding: 20px; overflow-y: auto; }
+  /* Профиль */
+  #avatarPreview { width: 120px; height: 120px; border-radius: 50%; background: #1a1a2e; border: 3px solid #5bc0eb; margin-bottom: 16px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  #avatarPreview img { width: 100%; height: 100%; object-fit: cover; }
+  #avatarPreview span { font-size: 48px; color: #555; }
+  #profileNick { padding: 12px 20px; font-size: 18px; border-radius: 8px; border: 2px solid #5bc0eb; background: #1a1a2e; color: #fff; margin-bottom: 12px; width: 300px; text-align: center; }
+  .btn { background: #5bc0eb; color: #fff; border: 0; padding: 10px 24px; border-radius: 8px; font-size: 16px; cursor: pointer; margin: 6px; }
+  .btn-red { background: #e94560; }
+  .btn-green { background: #4ecca3; }
+  .btn-purple { background: #a06cd5; }
+  #avatarUpload { display: none; }
+  #avatarLabel { background: #a06cd5; color: #fff; border: 0; padding: 10px 24px; border-radius: 8px; font-size: 16px; cursor: pointer; margin: 6px; display: inline-block; }
+
+  #profileRecord { font-size: 20px; color: #4ecca3; margin: 12px 0; }
+
+  /* Экран «Играть» */
+  #playScreen .record { font-size: 24px; color: #4ecca3; margin-bottom: 20px; }
+  #allTimeList { list-style: none; padding: 0; margin: 0 0 20px 0; text-align: left; max-height: 300px; overflow-y: auto; width: 100%; max-width: 400px; }
+  #allTimeList li { font-size: 18px; margin-bottom: 10px; display: flex; align-items: center; gap: 10px; padding: 8px; background: #1a1a2e; border-radius: 8px; }
+  #allTimeList li img { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; }
+  #allTimeList li span { color: #4ecca3; font-weight: bold; }
+  #allTimeList li .rank { color: #fde74c; font-weight: bold; min-width: 28px; }
+  #startGameBtn { background: #4ecca3; color: #fff; border: 0; padding: 16px 50px; border-radius: 12px; font-size: 22px; cursor: pointer; margin-top: 10px; }
+
+  /* Скины */
+  #skinMenu { position: fixed; inset: 0; background: #000d; z-index: 35; display: none; flex-direction: column; align-items: center; padding: 20px; overflow-y: auto; }
+  #skinMenu.active { display: flex; }
   #skinMenu h2 { color: #fff; margin-bottom: 16px; font-size: 24px; }
   #skinList { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 12px; max-width: 700px; width: 100%; }
   .skinCard { background: #1a1a2e; border: 2px solid #333; border-radius: 12px; padding: 10px; display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; }
@@ -34,33 +76,12 @@
   .skinCard span { color: #ccc; font-size: 12px; }
   #closeSkin { margin-top: 20px; background: #e94560; color: #fff; border: 0; padding: 12px 30px; border-radius: 8px; font-size: 16px; cursor: pointer; }
 
-  /* Профиль */
-  #profileMenu { position: fixed; inset: 0; background: #000d; z-index: 25; display: none; flex-direction: column; align-items: center; justify-content: center; color: #fff; padding: 20px; }
-  #profileMenu h2 { font-size: 32px; margin-bottom: 20px; color: #5bc0eb; }
-  #avatarPreview { width: 120px; height: 120px; border-radius: 50%; background: #1a1a2e; border: 3px solid #5bc0eb; margin-bottom: 16px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
-  #avatarPreview img { width: 100%; height: 100%; object-fit: cover; }
-  #avatarPreview span { font-size: 48px; color: #555; }
-  #profileMenu input[type="text"] { padding: 12px 20px; font-size: 18px; border-radius: 8px; border: 2px solid #5bc0eb; background: #1a1a2e; color: #fff; margin-bottom: 12px; width: 300px; text-align: center; }
-  #profileMenu .btn { background: #5bc0eb; color: #fff; border: 0; padding: 10px 24px; border-radius: 8px; font-size: 16px; cursor: pointer; margin: 6px; }
-  #profileMenu .btn-red { background: #e94560; }
-  #profileMenu .btn-green { background: #4ecca3; }
-  #avatarUpload { display: none; }
-  #avatarLabel { background: #a06cd5; color: #fff; border: 0; padding: 10px 24px; border-radius: 8px; font-size: 16px; cursor: pointer; margin: 6px; display: inline-block; }
-
-  #startScreen { position: fixed; inset: 0; background: #0a0a12ee; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; }
-  #startScreen h1 { font-size: 48px; margin-bottom: 20px; color: #4ecca3; }
-  #startScreen input { padding: 12px 20px; font-size: 18px; border-radius: 8px; border: 2px solid #4ecca3; background: #1a1a2e; color: #fff; margin-bottom: 16px; width: 300px; text-align: center; }
-  #startScreen button { background: #e94560; color: #fff; border: 0; padding: 14px 40px; border-radius: 10px; font-size: 20px; cursor: pointer; }
-  #startScreen .hint { color: #888; font-size: 14px; margin-top: 20px; }
-
-  #allTimeBtn { background: #5bc0eb; color: #fff; border: 0; padding: 8px 16px; border-radius: 8px; font-size: 14px; cursor: pointer; margin-top: 10px; }
-  #allTimeModal { position: fixed; inset: 0; background: #000d; z-index: 40; display: none; flex-direction: column; align-items: center; justify-content: center; color: #fff; }
-  #allTimeModal h2 { font-size: 32px; margin-bottom: 20px; color: #fde74c; }
-  #allTimeList { list-style: none; padding: 0; margin: 0; text-align: left; }
-  #allTimeList li { font-size: 18px; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
-  #allTimeList li span { color: #4ecca3; font-weight: bold; }
-  #allTimeList li img { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; }
-  #closeAllTime { margin-top: 20px; background: #e94560; color: #fff; border: 0; padding: 12px 30px; border-radius: 8px; font-size: 16px; cursor: pointer; }
+  /* Gameover */
+  #gameover { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; background: #000a; color: #fff; text-align: center; z-index: 10; }
+  #gameover h1 { font-size: 42px; margin-bottom: 12px; }
+  #gameover p { font-size: 20px; margin-bottom: 8px; color: #aaa; }
+  #gameover .record { font-size: 24px; color: #4ecca3; margin-bottom: 24px; }
+  #gameover button { background: #e94560; color: #fff; border: 0; padding: 14px 36px; border-radius: 10px; font-size: 18px; cursor: pointer; margin-top: 10px; }
 
   @media (max-width: 900px) { #boostBtn { display: flex; } #hint { display: none; } }
 </style>
@@ -71,50 +92,52 @@
 <div id="leaderboard"></div>
 <div id="hint">Мышь / палец — поворот · ЛКМ / пробел — ускорение</div>
 <button id="boostBtn">BOOST</button>
-<button id="skinBtn">🎨</button>
-<button id="profileBtn">👤</button>
 
+<!-- Нижние кнопки -->
+<div id="bottomNav">
+  <button class="navBtn" id="profileNavBtn"><span>👤</span><span>Профиль</span></button>
+  <button class="navBtn" id="playNavBtn"><span>🎮</span><span>Играть</span></button>
+</div>
+
+<!-- Экран профиля -->
+<div class="screen" id="profileScreen">
+  <h1>👤 Профиль</h1>
+  <div id="avatarPreview"><span>?</span></div>
+  <input type="file" id="avatarUpload" accept="image/*" />
+  <label for="avatarUpload" id="avatarLabel">📷 Загрузить аватарку</label>
+  <input type="text" id="profileNick" maxlength="15" placeholder="Твой ник" />
+  <div id="profileRecord">🏆 Рекорд: 0</div>
+  <div>
+    <button class="btn btn-green" id="saveProfile">Сохранить</button>
+    <button class="btn btn-purple" id="openSkinFromProfile">🎨 Скин</button>
+    <button class="btn btn-red" id="closeProfile">Закрыть</button>
+  </div>
+</div>
+
+<!-- Экран «Играть» -->
+<div class="screen" id="playScreen">
+  <h1>🎮 Играть</h1>
+  <div class="record" id="playRecord">🏆 Твой рекорд: 0</div>
+  <h2>🏆 Таблица лидеров</h2>
+  <ul id="allTimeList"></ul>
+  <button id="startGameBtn">🚀 Начать игру</button>
+  <button class="btn btn-red" id="closePlay" style="margin-top:14px;">Закрыть</button>
+</div>
+
+<!-- Скины -->
 <div id="skinMenu">
   <h2>Выбери скин</h2>
   <div id="skinList"></div>
   <button id="closeSkin">Закрыть</button>
 </div>
 
-<!-- Профиль -->
-<div id="profileMenu">
-  <h2>👤 Профиль</h2>
-  <div id="avatarPreview"><span>?</span></div>
-  <input type="file" id="avatarUpload" accept="image/*" />
-  <label for="avatarUpload" id="avatarLabel">📷 Загрузить аватарку</label>
-  <input type="text" id="profileNick" maxlength="15" placeholder="Твой ник" />
-  <div style="margin-top:10px;">
-    <button class="btn btn-green" id="saveProfile">Сохранить</button>
-    <button class="btn btn-red" id="closeProfile">Закрыть</button>
-  </div>
-  <button class="btn" id="openSkinFromProfile" style="margin-top:10px; background:#a06cd5;">🎨 Сменить скин</button>
-</div>
-
-<div id="startScreen">
-  <h1>🐍 Змейка</h1>
-  <input type="text" id="nickInput" maxlength="15" placeholder="Введи свой ник" />
-  <button id="startBtn">Играть</button>
-  <button id="allTimeBtn">🏆 Таблица лидеров</button>
-  <p class="hint">Твой рекорд: <span id="startRecord">0</span></p>
-</div>
-
+<!-- Gameover -->
 <div id="gameover">
   <h1>Ты взорвался</h1>
   <p id="finalScore"></p>
   <p class="record" id="finalRecord"></p>
   <button onclick="restart()">Заново</button>
-  <button onclick="showStartScreen()" style="background:#5bc0eb;">Сменить ник</button>
-  <button id="allTimeBtn2" style="background:#fde74c; color:#000;">🏆 Все рекорды</button>
-</div>
-
-<div id="allTimeModal">
-  <h2>🏆 Лучшие игроки</h2>
-  <ul id="allTimeList"></ul>
-  <button id="closeAllTime">Закрыть</button>
+  <button onclick="showScreen('playScreen')" style="background:#5bc0eb;">В меню</button>
 </div>
 
 <script>
@@ -209,9 +232,11 @@ function init() {
   alive = true;
   lastTime = performance.now();
   document.getElementById('gameover').style.display = 'none';
-  document.getElementById('startScreen').style.display = 'none';
+  hideAllScreens();
+  document.getElementById('bottomNav').style.display = 'none';
 }
 
+// ---- Управление ----
 canvas.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; });
 canvas.addEventListener('mousedown', () => boosting = true);
 canvas.addEventListener('mouseup', () => boosting = false);
@@ -225,6 +250,82 @@ boostBtn.addEventListener('touchstart', e => { e.preventDefault(); boosting = tr
 boostBtn.addEventListener('touchend', e => { e.preventDefault(); boosting = false; }, { passive: false });
 boostBtn.addEventListener('mousedown', () => boosting = true);
 boostBtn.addEventListener('mouseup', () => boosting = false);
+
+// ---- Экраны ----
+function hideAllScreens() {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('skinMenu').classList.remove('active');
+}
+function showScreen(id) {
+  hideAllScreens();
+  document.getElementById(id).classList.add('active');
+  document.getElementById('gameover').style.display = 'none';
+  document.getElementById('bottomNav').style.display = 'flex';
+}
+
+document.getElementById('profileNavBtn').onclick = () => {
+  if (alive && player) return; // не открывать во время игры
+  document.getElementById('profileNick').value = playerName;
+  document.getElementById('profileRecord').textContent = '🏆 Рекорд: ' + personalRecord;
+  updateAvatarPreview();
+  showScreen('profileScreen');
+};
+
+document.getElementById('playNavBtn').onclick = () => {
+  if (alive && player) return;
+  document.getElementById('playRecord').textContent = '🏆 Твой рекорд: ' + personalRecord;
+  renderAllTime();
+  showScreen('playScreen');
+};
+
+document.getElementById('closeProfile').onclick = () => showScreen('playScreen');
+document.getElementById('closePlay').onclick = () => { hideAllScreens(); document.getElementById('bottomNav').style.display = 'none'; };
+
+// ---- Профиль ----
+function updateAvatarPreview() {
+  const prev = document.getElementById('avatarPreview');
+  if (playerAvatar) {
+    prev.innerHTML = `<img src="${playerAvatar}" alt="avatar">`;
+  } else {
+    prev.innerHTML = '<span>?</span>';
+  }
+}
+
+document.getElementById('avatarUpload').addEventListener('change', function(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    const img = new Image();
+    img.onload = function() {
+      const c = document.createElement('canvas');
+      c.width = 128; c.height = 128;
+      const cx = c.getContext('2d');
+      const size = Math.min(img.width, img.height);
+      const sx = (img.width - size) / 2;
+      const sy = (img.height - size) / 2;
+      cx.drawImage(img, sx, sy, size, size, 0, 0, 128, 128);
+      playerAvatar = c.toDataURL('image/jpeg', 0.8);
+      localStorage.setItem('snake_avatar', playerAvatar);
+      updateAvatarPreview();
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+});
+
+document.getElementById('saveProfile').onclick = () => {
+  const newNick = document.getElementById('profileNick').value.trim();
+  if (newNick.length < 2) { alert('Ник минимум 2 символа'); return; }
+  playerName = newNick;
+  localStorage.setItem('snake_name', playerName);
+  if (player) player.name = playerName;
+  alert('Профиль сохранён!');
+};
+
+document.getElementById('openSkinFromProfile').onclick = () => {
+  openSkinMenu();
+};
 
 // ---- Скины ----
 function openSkinMenu() {
@@ -253,91 +354,14 @@ function openSkinMenu() {
     };
     list.appendChild(card);
   });
-  document.getElementById('skinMenu').style.display = 'flex';
+  document.getElementById('skinMenu').classList.add('active');
 }
-function closeSkinMenu() { document.getElementById('skinMenu').style.display = 'none'; }
-document.getElementById('skinBtn').onclick = openSkinMenu;
-document.getElementById('closeSkin').onclick = closeSkinMenu;
-
-// ---- Профиль ----
-function updateAvatarPreview() {
-  const prev = document.getElementById('avatarPreview');
-  if (playerAvatar) {
-    prev.innerHTML = `<img src="${playerAvatar}" alt="avatar">`;
-  } else {
-    prev.innerHTML = '<span>?</span>';
-  }
-}
-
-function openProfile() {
-  document.getElementById('profileMenu').style.display = 'flex';
-  document.getElementById('profileNick').value = playerName;
-  updateAvatarPreview();
-  document.getElementById('gameover').style.display = 'none';
-  document.getElementById('startScreen').style.display = 'none';
-}
-
-document.getElementById('profileBtn').onclick = openProfile;
-document.getElementById('closeProfile').onclick = () => {
-  document.getElementById('profileMenu').style.display = 'none';
-};
-document.getElementById('openSkinFromProfile').onclick = () => {
-  document.getElementById('profileMenu').style.display = 'none';
-  openSkinMenu();
+document.getElementById('closeSkin').onclick = () => {
+  document.getElementById('skinMenu').classList.remove('active');
 };
 
-// Загрузка аватарки
-document.getElementById('avatarUpload').addEventListener('change', function(e) {
-  const file = e.target.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = function(ev) {
-    const img = new Image();
-    img.onload = function() {
-      // сжимаем до 128x128
-      const c = document.createElement('canvas');
-      c.width = 128; c.height = 128;
-      const cx = c.getContext('2d');
-      const size = Math.min(img.width, img.height);
-      const sx = (img.width - size) / 2;
-      const sy = (img.height - size) / 2;
-      cx.drawImage(img, sx, sy, size, size, 0, 0, 128, 128);
-      playerAvatar = c.toDataURL('image/jpeg', 0.8);
-      localStorage.setItem('snake_avatar', playerAvatar);
-      updateAvatarPreview();
-    };
-    img.src = ev.target.result;
-  };
-  reader.readAsDataURL(file);
-});
-
-document.getElementById('saveProfile').onclick = () => {
-  const newNick = document.getElementById('profileNick').value.trim();
-  if (newNick.length < 2) { alert('Ник минимум 2 символа'); return; }
-  playerName = newNick;
-  localStorage.setItem('snake_name', playerName);
-  if (player) player.name = playerName;
-  document.getElementById('profileMenu').style.display = 'none';
-  alert('Профиль сохранён!');
-};
-
-// ---- Стартовый экран ----
-function showStartScreen() {
-  document.getElementById('startScreen').style.display = 'flex';
-  document.getElementById('gameover').style.display = 'none';
-  document.getElementById('nickInput').value = playerName;
-  document.getElementById('startRecord').textContent = personalRecord;
-}
-document.getElementById('startBtn').onclick = () => {
-  const val = document.getElementById('nickInput').value.trim();
-  if (val.length < 2) { alert('Ник минимум 2 символа'); return; }
-  playerName = val;
-  localStorage.setItem('snake_name', playerName);
-  init();
-};
-
-// ---- Таблица лидеров за всё время ----
-function showAllTime() {
+// ---- Таблица лидеров ----
+function renderAllTime() {
   const list = document.getElementById('allTimeList');
   list.innerHTML = '';
   if (allTimeScores.length === 0) {
@@ -345,19 +369,12 @@ function showAllTime() {
   } else {
     allTimeScores.slice(0, 10).forEach((entry, i) => {
       const li = document.createElement('li');
-      let avatarHtml = '';
-      if (entry.avatar) avatarHtml = `<img src="${entry.avatar}" alt="">`;
-      li.innerHTML = `${avatarHtml} ${i+1}. <span>${entry.name}</span> — ${entry.score}`;
+      let avatarHtml = entry.avatar ? `<img src="${entry.avatar}" alt="">` : '<span style="width:32px;display:inline-block;"></span>';
+      li.innerHTML = `${avatarHtml} <span class="rank">${i+1}.</span> <span>${entry.name}</span> — ${entry.score}`;
       list.appendChild(li);
     });
   }
-  document.getElementById('allTimeModal').style.display = 'flex';
 }
-document.getElementById('allTimeBtn').onclick = showAllTime;
-document.getElementById('allTimeBtn2').onclick = showAllTime;
-document.getElementById('closeAllTime').onclick = () => {
-  document.getElementById('allTimeModal').style.display = 'none';
-};
 
 function saveScore(score) {
   if (score > personalRecord) {
@@ -369,6 +386,16 @@ function saveScore(score) {
   allTimeScores = allTimeScores.slice(0, 10);
   localStorage.setItem('snake_alltime', JSON.stringify(allTimeScores));
 }
+
+// ---- Старт игры ----
+document.getElementById('startGameBtn').onclick = () => {
+  if (!playerName) {
+    alert('Сначала введи ник в профиле!');
+    showScreen('profileScreen');
+    return;
+  }
+  init();
+};
 
 // ---- Игровая логика ----
 function getSpeed(s) {
@@ -590,7 +617,6 @@ function drawSnake(s) {
     ctx.textAlign = 'center';
     ctx.fillStyle = '#4ecca3';
     ctx.fillText(s.name, head.x, head.y - 24);
-    // аватарка над ником
     if (playerAvatar) {
       const img = new Image();
       img.src = playerAvatar;
@@ -641,10 +667,9 @@ function updateLeaderboard() {
   const all = [player, ...bots].filter(s => !s.dead);
   all.sort((a, b) => b.score - a.score);
   const el = document.getElementById('leaderboard');
-  el.innerHTML = all.slice(0, 5).map((s, i) => {
-    const avatar = (s === player && playerAvatar) ? `<img src="${playerAvatar}" style="width:18px;height:18px;border-radius:50%;vertical-align:middle;margin-right:4px;">` : '';
-    return `<div style="color:${s === player ? '#4ecca3' : '#aaa'}">${i+1}. ${avatar}${s.name} — ${s.score}</div>`;
-  }).join('');
+  el.innerHTML = all.slice(0, 5).map((s, i) =>
+    `<div style="color:${s === player ? '#4ecca3' : '#aaa'}">${i+1}. ${s.name} — ${s.score}</div>`
+  ).join('');
 }
 
 function loop(now) {
@@ -677,6 +702,7 @@ function loop(now) {
       document.getElementById('gameover').style.display = 'flex';
       document.getElementById('finalScore').textContent = 'Длина: ' + player.segs.length + ' · Счёт: ' + roundScore;
       document.getElementById('finalRecord').textContent = '🏆 Твой рекорд: ' + personalRecord;
+      document.getElementById('bottomNav').style.display = 'flex';
     }
   }
 
@@ -697,11 +723,16 @@ function loop(now) {
 }
 
 function restart() {
-  if (!playerName) { showStartScreen(); return; }
+  if (!playerName) { showScreen('profileScreen'); return; }
   init();
 }
 
-showStartScreen();
+// Начальное состояние: показываем меню «Играть» (или профиль, если ника нет)
+if (!playerName) {
+  showScreen('profileScreen');
+} else {
+  showScreen('playScreen');
+}
 requestAnimationFrame(loop);
 </script>
 </body>
