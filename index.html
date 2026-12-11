@@ -17,6 +17,39 @@
   #hint { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); color: #666; font-size: 13px; white-space: nowrap; }
   #boostBtn { position: fixed; bottom: 30px; right: 30px; width: 80px; height: 80px; border-radius: 50%; background: #e94560cc; border: 3px solid #fff; color: #fff; font-size: 14px; font-weight: bold; display: none; align-items: center; justify-content: center; touch-action: none; z-index: 5; }
   #boostBtn:active { background: #ff6b81; transform: scale(0.95); }
+
+  /* Кнопка скинов */
+  #skinBtn {
+    position: fixed; bottom: 30px; left: 30px;
+    width: 80px; height: 80px; border-radius: 50%;
+    background: #a06cd5cc; border: 3px solid #fff;
+    color: #fff; font-size: 28px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; z-index: 5;
+  }
+  #skinBtn:active { transform: scale(0.95); }
+
+  /* Оверлей скинов */
+  #skinMenu {
+    position: fixed; inset: 0; background: #000d; z-index: 20;
+    display: none; flex-direction: column; align-items: center;
+    padding: 20px; overflow-y: auto;
+  }
+  #skinMenu h2 { color: #fff; margin-bottom: 16px; font-size: 24px; }
+  #skinList {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+    gap: 12px; max-width: 700px; width: 100%;
+  }
+  .skinCard {
+    background: #1a1a2e; border: 2px solid #333; border-radius: 12px;
+    padding: 10px; display: flex; flex-direction: column;
+    align-items: center; gap: 6px; cursor: pointer;
+  }
+  .skinCard.selected { border-color: #4ecca3; box-shadow: 0 0 12px #4ecca3; }
+  .skinCard canvas { background: #0a0a12; border-radius: 8px; }
+  .skinCard span { color: #ccc; font-size: 12px; }
+  #closeSkin { margin-top: 20px; background: #e94560; color: #fff; border: 0; padding: 12px 30px; border-radius: 8px; font-size: 16px; cursor: pointer; }
+
   @media (max-width: 900px) { #boostBtn { display: flex; } #hint { display: none; } }
 </style>
 </head>
@@ -26,6 +59,14 @@
 <div id="leaderboard"></div>
 <div id="hint">Мышь / палец — поворот · ЛКМ / пробел — ускорение</div>
 <button id="boostBtn">BOOST</button>
+<button id="skinBtn">🎨</button>
+
+<div id="skinMenu">
+  <h2>Выбери скин</h2>
+  <div id="skinList"></div>
+  <button id="closeSkin">Закрыть</button>
+</div>
+
 <div id="gameover">
   <h1>Ты взорвался</h1>
   <p id="finalScore"></p>
@@ -61,6 +102,111 @@ function randomBotName() {
   return BOT_NAMES[Math.floor(Math.random() * BOT_NAMES.length)];
 }
 
+// ---- СКИНЫ ----
+// Каждый скин — объект с name и функцией draw(ctx, seg, i, radius, boost).
+// Чтобы добавить скин с фото позже — добавишь объект с type:'image', src:'...'
+// и в drawSnake() будет ветка if (skin.type === 'image') { ... drawImage ... }
+const SKINS = [
+  {
+    name: 'Зелёный',
+    draw: (c, seg, i, r) => {
+      c.fillStyle = '#4ecca3';
+      c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill();
+    }
+  },
+  {
+    name: 'Тигр',
+    draw: (c, seg, i, r) => {
+      c.fillStyle = i % 3 === 0 ? '#111' : '#ffa45b';
+      c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill();
+    }
+  },
+  {
+    name: 'Зебра',
+    draw: (c, seg, i, r) => {
+      c.fillStyle = i % 2 === 0 ? '#fff' : '#111';
+      c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill();
+    }
+  },
+  {
+    name: 'Кобра',
+    draw: (c, seg, i, r) => {
+      c.fillStyle = i % 4 === 0 ? '#fde74c' : '#5c3a1e';
+      c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill();
+    }
+  },
+  {
+    name: 'Пантера',
+    draw: (c, seg, i, r) => {
+      c.fillStyle = '#2a2a2a';
+      c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill();
+      if (i % 3 === 0) {
+        c.fillStyle = '#000';
+        c.beginPath(); c.arc(seg.x + 3, seg.y - 2, r*0.35, 0, Math.PI*2); c.fill();
+      }
+    }
+  },
+  {
+    name: 'Арлекин',
+    draw: (c, seg, i, r) => {
+      c.fillStyle = i % 2 === 0 ? '#e94560' : '#a06cd5';
+      c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill();
+    }
+  },
+  {
+    name: 'Огонь',
+    draw: (c, seg, i, r) => {
+      const hue = 10 + (i * 4) % 40;
+      c.fillStyle = `hsl(${hue}, 100%, 55%)`;
+      c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill();
+    }
+  },
+  {
+    name: 'Лёд',
+    draw: (c, seg, i, r) => {
+      const hue = 180 + (i * 3) % 40;
+      c.fillStyle = `hsl(${hue}, 80%, 70%)`;
+      c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill();
+    }
+  },
+  {
+    name: 'Радуга',
+    draw: (c, seg, i, r) => {
+      const hue = (i * 20) % 360;
+      c.fillStyle = `hsl(${hue}, 80%, 60%)`;
+      c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill();
+    }
+  },
+  {
+    name: 'Золото',
+    draw: (c, seg, i, r) => {
+      c.fillStyle = i % 2 === 0 ? '#ffd700' : '#b8860b';
+      c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill();
+    }
+  },
+  {
+    name: 'Яд',
+    draw: (c, seg, i, r) => {
+      const hue = 90 + (i * 2) % 30;
+      c.fillStyle = `hsl(${hue}, 100%, 45%)`;
+      c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill();
+    }
+  },
+  {
+    name: 'Призрак',
+    draw: (c, seg, i, r) => {
+      c.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.9)' : 'rgba(150,150,255,0.7)';
+      c.beginPath(); c.arc(seg.x, seg.y, r, 0, Math.PI*2); c.fill();
+    }
+  },
+];
+
+let currentSkin = 0;
+try {
+  const saved = parseInt(localStorage.getItem('snake_skin') || '0');
+  if (saved >= 0 && saved < SKINS.length) currentSkin = saved;
+} catch(e) {}
+
 let player, bots, foods, camera, mouse, boosting, alive, lastTime;
 
 function rand(a, b) { return a + Math.random() * (b - a); }
@@ -72,8 +218,8 @@ function makeSnake(x, y, len, color, isBot, name) {
     segs, angle: rand(0, Math.PI * 2), color, isBot,
     name: name || (isBot ? randomBotName() : 'Ты'),
     boost: false, dead: false, score: 0,
-    wanderAngle: rand(0, Math.PI * 2),   // направление блуждания бота
-    wanderTimer: 0                        // сколько ещё идти в этом направлении
+    wanderAngle: rand(0, Math.PI * 2),
+    wanderTimer: 0
   };
 }
 
@@ -111,7 +257,47 @@ boostBtn.addEventListener('touchend', e => { e.preventDefault(); boosting = fals
 boostBtn.addEventListener('mousedown', () => boosting = true);
 boostBtn.addEventListener('mouseup', () => boosting = false);
 
-// ---- Скорость зависит от длины: чем длиннее, тем медленнее ----
+// ---- МЕНЮ СКИНОВ ----
+function openSkinMenu() {
+  const list = document.getElementById('skinList');
+  list.innerHTML = '';
+  SKINS.forEach((skin, idx) => {
+    const card = document.createElement('div');
+    card.className = 'skinCard' + (idx === currentSkin ? ' selected' : '');
+    const c = document.createElement('canvas');
+    c.width = 80; c.height = 80;
+    const cc = c.getContext('2d');
+    // рисуем превью: 5 сегментов
+    for (let i = 4; i >= 0; i--) {
+      const r = Math.max(6, 11 - i * 0.5);
+      const px = 40 - i * 8;
+      const py = 40;
+      skin.draw(cc, { x: px, y: py }, i, r, false);
+    }
+    const label = document.createElement('span');
+    label.textContent = skin.name;
+    card.appendChild(c);
+    card.appendChild(label);
+    card.onclick = () => {
+      currentSkin = idx;
+      try { localStorage.setItem('snake_skin', idx); } catch(e) {}
+      document.querySelectorAll('.skinCard').forEach((el, i) => {
+        el.classList.toggle('selected', i === idx);
+      });
+    };
+    list.appendChild(card);
+  });
+  document.getElementById('skinMenu').style.display = 'flex';
+}
+
+function closeSkinMenu() {
+  document.getElementById('skinMenu').style.display = 'none';
+}
+
+document.getElementById('skinBtn').onclick = openSkinMenu;
+document.getElementById('closeSkin').onclick = closeSkinMenu;
+
+// ---- Скорость зависит от длины ----
 function getSpeed(s) {
   const lenFactor = Math.max(0.45, 1 - (s.segs.length - START_LEN) * 0.004);
   const base = s.boost ? BOOST_SPEED : BASE_SPEED;
@@ -217,14 +403,12 @@ function updateBots(dt) {
 
     const head = b.segs[0];
 
-    // ближайшая еда
     let food = null, foodDist = 999999;
     for (const f of foods) {
       const d = Math.hypot(head.x - f.x, head.y - f.y);
-      if (d < 400 && d < foodDist) { foodDist = d; food = f; } // видит еду только в радиусе 400
+      if (d < 400 && d < foodDist) { foodDist = d; food = f; }
     }
 
-    // угроза: кто-то крупнее и близко
     let threat = null, threatDist = 999999;
     for (const other of all) {
       if (other === b || other.dead) continue;
@@ -235,7 +419,6 @@ function updateBots(dt) {
       }
     }
 
-    // жертва: кто-то меньше и очень близко
     let prey = null, preyDist = 999999;
     for (const other of all) {
       if (other === b || other.dead) continue;
@@ -249,29 +432,24 @@ function updateBots(dt) {
     let tx, ty;
 
     if (threat && threatDist < 160) {
-      // убегаем от угрозы
       const th = threat.segs[0];
       tx = head.x + (head.x - th.x);
       ty = head.y + (head.y - th.y);
     } else if (prey && preyDist < 100 && b.segs.length > 30) {
-      // охотимся (редко)
       const ph = prey.segs[0];
       tx = ph.x;
       ty = ph.y;
     } else if (food) {
-      // едим, если еда близко
       tx = food.x;
       ty = food.y;
     } else {
-      // БЛУЖДАНИЕ: меняем направление каждые 2-5 секунд, идём по карте
       b.wanderTimer -= dt;
       if (b.wanderTimer <= 0) {
         b.wanderAngle = rand(0, Math.PI * 2);
-        b.wanderTimer = rand(120, 300); // 2-5 секунд при 60 fps
+        b.wanderTimer = rand(120, 300);
       }
       tx = head.x + Math.cos(b.wanderAngle) * 200;
       ty = head.y + Math.sin(b.wanderAngle) * 200;
-      // не выходим за границу при блуждании
       if (tx < 100 || tx > WORLD - 100 || ty < 100 || ty > WORLD - 100) {
         b.wanderAngle = Math.atan2(WORLD/2 - head.y, WORLD/2 - head.x) + rand(-0.5, 0.5);
         b.wanderTimer = rand(120, 240);
@@ -280,7 +458,6 @@ function updateBots(dt) {
       }
     }
 
-    // объезд препятствий
     if (wouldCollide(b, tx, ty, all)) {
       const head2 = b.segs[0];
       const baseAng = Math.atan2(ty - head2.y, tx - head2.x);
@@ -306,20 +483,30 @@ function updateBots(dt) {
 function drawSnake(s) {
   if (s.dead) return;
   const head = s.segs[0];
+  const skin = s.isBot ? null : SKINS[currentSkin];
   for (let i = s.segs.length - 1; i >= 1; i--) {
     const seg = s.segs[i];
     const r = Math.max(6, 11 - i * 0.02);
-    ctx.beginPath();
-    ctx.arc(seg.x, seg.y, r, 0, Math.PI * 2);
-    ctx.fillStyle = s.color;
-    ctx.fill();
+    if (skin) {
+      skin.draw(ctx, seg, i, r, s.boost);
+    } else {
+      ctx.fillStyle = s.color;
+      ctx.beginPath(); ctx.arc(seg.x, seg.y, r, 0, Math.PI*2); ctx.fill();
+    }
   }
+  // голова
   ctx.beginPath();
   ctx.arc(head.x, head.y, 13, 0, Math.PI * 2);
-  ctx.fillStyle = s.color;
-  if (s.boost) { ctx.shadowColor = s.color; ctx.shadowBlur = 15; }
-  ctx.fill();
-  ctx.shadowBlur = 0;
+  if (skin) {
+    // голова тем же скином, но чуть крупнее
+    skin.draw(ctx, { x: head.x, y: head.y }, 0, 13, s.boost);
+  } else {
+    ctx.fillStyle = s.color;
+    if (s.boost) { ctx.shadowColor = s.color; ctx.shadowBlur = 15; }
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+  // глаза
   const eyeOff = 6;
   const perp = s.angle + Math.PI/2;
   for (const side of [-1, 1]) {
