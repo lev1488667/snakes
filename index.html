@@ -579,7 +579,7 @@ function updateSnake(s, targetX, targetY, wantBoost, dt) {
   }
 }
 
-// ---- СТОЛКНОВЕНИЯ v25 ----
+// ---- СТОЛКНОВЕНИЯ v26 ----
 function checkCollisions(s, allSnakes) {
   if (s.dead) return;
   const head = s.segs[0];
@@ -643,7 +643,7 @@ function eatFood(s) {
   }
 }
 
-// ---- БОТЫ v25: максимальный скилл — раннее уклонение, агрессивная атака ----
+// ---- БОТЫ v26: x2 к скиллу, шансы атаки как раньше ----
 function updateBots(dt) {
   const all = [player, ...bots];
   for (const b of bots) {
@@ -671,7 +671,7 @@ function updateBots(dt) {
       if (d < 600) candidates.push({ snake: other, dist: d });
     }
 
-    // 2. Выбор цели: 60% игрок, 40% бот
+    // 2. Шансы как раньше: 60% игрок / 40% бот
     let target = null, targetDist = 999999;
     if (candidates.length > 0) {
       const playerCand = candidates.find(c => c.snake === player);
@@ -695,21 +695,21 @@ function updateBots(dt) {
       if (d < 20 && d < foodDist) { foodDist = d; food = f; }
     }
 
-    // 4. РАННЕЕ УКЛОНЕНИЕ: сканируем 21 направление на 4 дистанциях (30, 60, 90, 120px)
+    // 4. РАННЕЕ УКЛОНЕНИЕ x2: 41 направление на 5 дистанциях (30, 60, 90, 120, 150px)
     const baseAng = b.angle;
     const safeAngles = [];
-    for (let i = -10; i <= 10; i++) {
-      const testAng = baseAng + i * 0.2;
+    for (let i = -20; i <= 20; i++) {
+      const testAng = baseAng + i * 0.15;
       let safe = true;
-      for (const dist of [30, 60, 90, 120]) {
+      for (const dist of [30, 60, 90, 120, 150]) {
         const fx = head.x + Math.cos(testAng) * dist;
         const fy = head.y + Math.sin(testAng) * dist;
-        if (fx < 80 || fx > WORLD-80 || fy < 80 || fy > WORLD-80) { safe = false; break; }
+        if (fx < 100 || fx > WORLD-100 || fy < 100 || fy > WORLD-100) { safe = false; break; }
         for (const other of all) {
           if (other === b || other.dead) continue;
           for (let j = 2; j < other.segs.length; j += 2) {
             const seg = other.segs[j];
-            if (Math.hypot(fx - seg.x, fy - seg.y) < 18) { safe = false; break; }
+            if (Math.hypot(fx - seg.x, fy - seg.y) < 20) { safe = false; break; }
           }
           if (!safe) break;
         }
@@ -722,11 +722,11 @@ function updateBots(dt) {
     let chosenAng = b.angle;
     if (safeAngles.length > 0) {
       if (target) {
-        // АГРЕССИВНАЯ АТАКА: наперерез на 150px вперёд
+        // АГРЕССИВНАЯ АТАКА x2: наперерез на 250px вперёд
         const th = target.segs[0];
         const targetAng = Math.atan2(
-          th.y + Math.sin(target.angle) * 150 - head.y,
-          th.x + Math.cos(target.angle) * 150 - head.x
+          th.y + Math.sin(target.angle) * 250 - head.y,
+          th.x + Math.cos(target.angle) * 250 - head.x
         );
         let best = safeAngles[0], bestDiff = 999;
         for (const a of safeAngles) {
@@ -750,11 +750,11 @@ function updateBots(dt) {
       }
     }
 
-    // 6. Поворот (быстрый)
+    // 6. Поворот x2 (быстрее)
     let diff = chosenAng - b.angle;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
-    b.angle += Math.max(-0.20 * dt, Math.min(0.20 * dt, diff));
+    b.angle += Math.max(-0.40 * dt, Math.min(0.40 * dt, diff));
 
     // 7. Движение
     const nx = head.x + Math.cos(b.angle) * speed;
