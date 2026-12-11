@@ -641,55 +641,51 @@ function wouldCollide(b, tx, ty, all) {
   return false;
 }
 
-// ---- БОТЫ v4: с телепортом при застревании ----
-// ---- БОТЫ v5: без петель объезда + анти-кручение ----
+// ---- БОТЫ v6: телепорт только при реальном кручении на месте ----
 function updateBots(dt) {
   const all = [player, ...bots];
   for (const b of bots) {
     if (b.dead) {
-      if (Math.random() < 0.005) {
-        const nb = makeSnake(rand(200, WORLD-200), rand(200, WORLD-200), rand(8, 15), b.color, true, randomBotName());
+      // быстрый респавн: раз в 0.5 сек проверяем
+      if (Math.random() < 0.02) {
+        const nb = makeSnake(rand(300, WORLD-300), rand(300, WORLD-300), rand(8, 15), b.color, true, randomBotName());
         Object.assign(b, nb);
+        b._history = [];
       }
       continue;
     }
 
     const head = b.segs[0];
 
-    // ---- АНТИ-КРУЧЕНИЕ: считаем накопленный поворот ----
-    if (b._lastAngle === undefined) b._lastAngle = b.angle;
-    if (b._totalTurn === undefined) b._totalTurn = 0;
-    let dAng = b.angle - b._lastAngle;
-    while (dAng > Math.PI) dAng -= Math.PI * 2;
-    while (dAng < -Math.PI) dAng += Math.PI * 2;
-    b._totalTurn += Math.abs(dAng);
-    b._lastAngle = b.angle;
-    if (b._totalTurn > Math.PI * 4) { // больше 2 полных оборотов
-      // телепорт
-      const newX = rand(300, WORLD-300);
-      const newY = rand(300, WORLD-300);
-      const dx = newX - head.x;
-      const dy = newY - head.y;
-      for (const seg of b.segs) { seg.x += dx; seg.y += dy; }
-      b.angle = rand(0, Math.PI * 2);
-      b._lastAngle = b.angle;
-      b._totalTurn = 0;
-      continue;
-    }
-    // сбрасываем счётчик, если бот долго едет прямо
-    if (Math.abs(dAng) < 0.01) {
-      b._totalTurn *= 0.98;
-      if (b._totalTurn < 0.1) b._totalTurn = 0;
+    // ---- АНТИ-КРУЧЕНИЕ: смотрим, не крутится ли бот в маленьком радиусе ----
+    if (!b._history) b._history = [];
+    b._history.push({ x: head.x, y: head.y });
+    if (b._history.length > 120) b._history.shift(); // 2 сек при 60fps
+
+    // если за последние 2 сек бот не отъехал дальше 80px от точки 2 сек назад — он крутится
+    if (b._history.length >= 120) {
+      const old = b._history[0];
+      const dist = Math.hypot(head.x - old.x, head.y - old.y);
+      if (dist < 80) {
+        // крутится на месте — телепорт
+        const newX = rand(300, WORLD-300);
+        const newY = rand(300, WORLD-300);
+        const dx = newX - head.x;
+        const dy = newY - head.y;
+        for (const seg of b.segs) { seg.x += dx; seg.y += dy; }
+        b.angle = rand(0, Math.PI * 2);
+        b._history = [];
+        continue;
+      }
     }
 
-    // ---- ПРОСТАЯ ЛОГИКА: без wouldCollide, без объездов ----
+    // ---- Логика ----
     let food = null, foodDist = 999999;
     for (const f of foods) {
       const d = Math.hypot(head.x - f.x, head.y - f.y);
       if (d < 300 && d < foodDist) { foodDist = d; food = f; }
     }
 
-    // угроза — убегаем
     let threat = null, threatDist = 999999;
     for (const other of all) {
       if (other === b || other.dead) continue;
@@ -710,7 +706,6 @@ function updateBots(dt) {
       tx = food.x;
       ty = food.y;
     } else {
-      // блуждание: медленно меняем угол, не дёргаемся
       b.wanderTimer -= dt;
       if (b.wanderTimer <= 0) {
         b.wanderAngle += rand(-0.5, 0.5);
@@ -725,23 +720,30 @@ function updateBots(dt) {
       }
     }
 
-    // ограничение поворота, чтобы не дёргались
+    // плавный поворот
     const desired = Math.atan2(ty - head.y, tx - head.x);
     let diff = desired - b.angle;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
-    // бот поворачивает не больше 0.05 рад за кадр — плавно
-    b.angle += Math.max(-0.05 * dt, Math.min(0.05 * dt, diff));
+    b.angle += Math.max(-0.06 * dt, Math.min(0.06 * dt, diff));
 
-    // движение вперёд
+    // движение
     const sp = BASE_SPEED * dt * 0.9;
     const nx = head.x + Math.cos(b.angle) * sp;
     const ny = head.y + Math.sin(b.angle) * sp;
-    if (nx < 0 || nx > WORLD || ny < 0 || ny > WORLD) { b.dead = true; continue; }
+
+    // если врезается в границу — поворачиваем к центру, а не умираем
+    if (nx < 20 || nx > WORLD - 20 || ny < 20 || ny > WORLD - 20) {
+      b.angle = Math.atan2(WORLD/2 - head.y, WORLD/2 - head.x);
+      b.wanderAngle = b.angle;
+      b.wanderTimer = 200;
+      continue;
+    }
+
     head.x = nx;
     head.y = ny;
 
-    // сегменты — цепь
+    // сегменты
     for (let i = 1; i < b.segs.length; i++) {
       const prev = b.segs[i - 1];
       const cur = b.segs[i];
@@ -753,7 +755,6 @@ function updateBots(dt) {
     }
   }
 }
-
 function drawSnake(s) {
   if (s.dead) return;
   const head = s.segs[0];
