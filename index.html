@@ -628,7 +628,7 @@ function wouldCollide(b, tx, ty, all) {
   }
   return false;
 }
-
+// ---- УМНЫЕ БОТЫ (замена updateBots) ----
 function updateBots(dt) {
   const all = [player, ...bots];
   for (const b of bots) {
@@ -642,46 +642,68 @@ function updateBots(dt) {
 
     const head = b.segs[0];
 
-    let nearbySnake = false;
+    // 1. Обзор: ищем ближайшее тело (своё или чужое) в радиусе 120
+    //    Смотрим не только вперёд, а во все стороны — чтобы не врезаться сбоку
+    let danger = null, dangerDist = 999999;
     for (const other of all) {
       if (other === b || other.dead) continue;
-      const oh = other.segs[0];
-      const d = Math.hypot(head.x - oh.x, head.y - oh.y);
-      if (d < 200) { nearbySnake = true; break; }
-    }
-
-    let food = null, foodDist = 999999;
-    if (!nearbySnake) {
-      for (const f of foods) {
-        const d = Math.hypot(head.x - f.x, head.y - f.y);
-        if (d < 200 && d < foodDist) { foodDist = d; food = f; }
+      for (let i = 2; i < other.segs.length; i += 2) {
+        const seg = other.segs[i];
+        const d = Math.hypot(head.x - seg.x, head.y - seg.y);
+        if (d < 120 && d < dangerDist) {
+          danger = seg; dangerDist = d;
+        }
       }
     }
 
+    // 2. Угроза: чужой крупный рядом (убегаем)
     let threat = null, threatDist = 999999;
     for (const other of all) {
       if (other === b || other.dead) continue;
       const oh = other.segs[0];
       const d = Math.hypot(head.x - oh.x, head.y - oh.y);
-      if (d < 150 && other.segs.length > b.segs.length * 0.8 && d < threatDist) {
+      if (d < 180 && other.segs.length > b.segs.length * 0.7 && d < threatDist) {
         threat = other; threatDist = d;
+      }
+    }
+
+    // 3. Еда: только если рядом нет ни угроз, ни опасных тел
+    let food = null, foodDist = 999999;
+    if (!danger && !threat) {
+      for (const f of foods) {
+        const d = Math.hypot(head.x - f.x, head.y - f.y);
+        if (d < 220 && d < foodDist) { foodDist = d; food = f; }
       }
     }
 
     let tx, ty;
 
-    if (threat && threatDist < 130) {
+    // 4. ПРИОРИТЕТ: если рядом тело — уходим от него
+    if (danger && dangerDist < 120) {
+      // вектор от опасного сегмента к голове — уходим по нему
+      const dx = head.x - danger.x;
+      const dy = head.y - danger.y;
+      const len = Math.hypot(dx, dy) || 1;
+      tx = head.x + (dx / len) * 200;
+      ty = head.y + (dy / len) * 200;
+    }
+    // 5. Если есть угроза (крупный чужой) — убегаем от него
+    else if (threat && threatDist < 160) {
       const th = threat.segs[0];
       tx = head.x + (head.x - th.x);
       ty = head.y + (head.y - th.y);
-    } else if (food && !wouldCollide(b, food.x, food.y, all)) {
+    }
+    // 6. Если путь к еде свободен — едим
+    else if (food && !wouldCollide(b, food.x, food.y, all)) {
       tx = food.x;
       ty = food.y;
-    } else {
+    }
+    // 7. Иначе — блуждаем
+    else {
       b.wanderTimer -= dt;
       if (b.wanderTimer <= 0) {
         b.wanderAngle = rand(0, Math.PI * 2);
-        b.wanderTimer = rand(200, 400);
+        b.wanderTimer = rand(180, 350);
       }
       tx = head.x + Math.cos(b.wanderAngle) * 200;
       ty = head.y + Math.sin(b.wanderAngle) * 200;
@@ -693,23 +715,26 @@ function updateBots(dt) {
       }
     }
 
+    // 8. ФИНАЛЬНАЯ ПРОВЕРКА: если путь всё ещё опасен — ищем объезд по вееру
     if (wouldCollide(b, tx, ty, all)) {
-      const head2 = b.segs[0];
-      const baseAng = Math.atan2(ty - head2.y, tx - head2.x);
+      const baseAng = Math.atan2(ty - head.y, tx - head.x);
       let found = false;
-      for (const offset of [0.5, -0.5, 1.0, -1.0]) {
-        const tryAng = baseAng + offset;
-        const tryX = head2.x + Math.cos(tryAng) * 80;
-        const tryY = head2.y + Math.sin(tryAng) * 80;
+      // веер из 12 направлений, от ближних к дальним
+      const offsets = [0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.6, -1.6, 2.0, -2.0, 2.5, -2.5];
+      for (const off of offsets) {
+        const tryAng = baseAng + off;
+        const tryX = head.x + Math.cos(tryAng) * 80;
+        const tryY = head.y + Math.sin(tryAng) * 80;
         if (!wouldCollide(b, tryX, tryY, all)) {
           tx = tryX; ty = tryY; found = true; break;
         }
       }
       if (!found) {
-        b.wanderAngle = b.angle + Math.PI + rand(-0.3, 0.3);
+        // всё плохо — разворот на 180
+        b.wanderAngle = b.angle + Math.PI + rand(-0.2, 0.2);
         b.wanderTimer = 80;
-        tx = head2.x + Math.cos(b.wanderAngle) * 120;
-        ty = head2.y + Math.sin(b.wanderAngle) * 120;
+        tx = head.x + Math.cos(b.wanderAngle) * 100;
+        ty = head.y + Math.sin(b.wanderAngle) * 100;
       }
     }
 
