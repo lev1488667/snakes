@@ -617,7 +617,7 @@ function eatFood(s) {
   }
 }
 
-// ---- БОТЫ v17: едут прямо, не крутятся, сталкиваются ----
+// ---- БОТЫ v19: агрессивные, без еды, с уклонением ----
 function updateBots(dt) {
   const all = [player, ...bots];
   for (const b of bots) {
@@ -636,32 +636,99 @@ function updateBots(dt) {
 
     const head = b.segs[0];
 
-    let food = null, foodDist = 999999;
-    for (const f of foods) {
-      const d = Math.hypot(head.x - f.x, head.y - f.y);
-      if (d < 200 && d < foodDist) { foodDist = d; food = f; }
+    // 1. Ищем жертву: любую змейку меньше нас в радиусе 300
+    let prey = null, preyDist = 999999;
+    for (const other of all) {
+      if (other === b || other.dead) continue;
+      if (other.segs.length < b.segs.length * 0.95) {
+        const d = Math.hypot(head.x - other.segs[0].x, head.y - other.segs[0].y);
+        if (d < 300 && d < preyDist) { prey = other; preyDist = d; }
+      }
     }
 
+    // 2. Ищем угрозу: кто-то крупнее нас в радиусе 180
+    let threat = null, threatDist = 999999;
+    for (const other of all) {
+      if (other === b || other.dead) continue;
+      if (other.segs.length > b.segs.length * 1.05) {
+        const d = Math.hypot(head.x - other.segs[0].x, head.y - other.segs[0].y);
+        if (d < 180 && d < threatDist) { threat = other; threatDist = d; }
+      }
+    }
+
+    // 3. Проверка: не врежемся ли мы, если поедем прямо
+    let dangerAhead = false;
+    for (const other of all) {
+      if (other === b || other.dead) continue;
+      for (let i = 2; i < other.segs.length; i += 2) {
+        const seg = other.segs[i];
+        // смотрим на 50 пикселей вперёд по текущему углу
+        const fx = head.x + Math.cos(b.angle) * 50;
+        const fy = head.y + Math.sin(b.angle) * 50;
+        if (Math.hypot(fx - seg.x, fy - seg.y) < 25) {
+          dangerAhead = true;
+          break;
+        }
+      }
+      if (dangerAhead) break;
+    }
+
+    // 4. Выбор цели
     let tx, ty;
-    if (food) {
-      tx = food.x;
-      ty = food.y;
+    if (threat) {
+      // убегаем от крупного
+      const th = threat.segs[0];
+      tx = head.x + (head.x - th.x) * 2;
+      ty = head.y + (head.y - th.y) * 2;
+    } else if (prey) {
+      // АГРО: летим наперерез жертве
+      const ph = prey.segs[0];
+      tx = ph.x + Math.cos(prey.angle) * 50;
+      ty = ph.y + Math.sin(prey.angle) * 50;
     } else {
+      // нет цели — едем прямо
       tx = head.x + Math.cos(b.angle) * 300;
       ty = head.y + Math.sin(b.angle) * 300;
     }
 
+    // 5. УКЛОНЕНИЕ: если впереди опасно, резко уходим в сторону
+    if (dangerAhead) {
+      // поворачиваем на 90° в сторону, противоположную ближайшему телу
+      let nearestSeg = null, nearestDist = 999999;
+      for (const other of all) {
+        if (other === b || other.dead) continue;
+        for (let i = 2; i < other.segs.length; i += 3) {
+          const seg = other.segs[i];
+          const d = Math.hypot(head.x - seg.x, head.y - seg.y);
+          if (d < 100 && d < nearestDist) {
+            nearestSeg = seg; nearestDist = d;
+          }
+        }
+      }
+      if (nearestSeg) {
+        // уходим в сторону, противоположную nearestSeg
+        const awayAng = Math.atan2(head.y - nearestSeg.y, head.x - nearestSeg.x);
+        tx = head.x + Math.cos(awayAng) * 200;
+        ty = head.y + Math.sin(awayAng) * 200;
+      }
+    }
+
+    // 6. Плавный поворот (но быстрее, чем раньше — чтобы уклоняться)
     const desired = Math.atan2(ty - head.y, tx - head.x);
     let diff = desired - b.angle;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
-    b.angle += Math.max(-0.03 * dt, Math.min(0.03 * dt, diff));
+    // чем опаснее — тем быстрее поворот
+    const turnSpeed = dangerAhead ? 0.15 : 0.06;
+    b.angle += Math.max(-turnSpeed * dt, Math.min(turnSpeed * dt, diff));
 
+    // 7. Движение
     const sp = BASE_SPEED * dt * 0.9;
     const nx = head.x + Math.cos(b.angle) * sp;
     const ny = head.y + Math.sin(b.angle) * sp;
 
-    if (nx < 30 || nx > WORLD - 30 || ny < 30 || ny > WORLD - 30) {
+    // 8. Граница — разворот
+    if (nx < 40 || nx > WORLD - 40 || ny < 40 || ny > WORLD - 40) {
       b.angle = Math.atan2(WORLD/2 - head.y, WORLD/2 - head.x);
       continue;
     }
@@ -669,6 +736,7 @@ function updateBots(dt) {
     head.x = nx;
     head.y = ny;
 
+    // 9. Сегменты
     for (let i = 1; i < b.segs.length; i++) {
       const prev = b.segs[i - 1];
       const cur = b.segs[i];
