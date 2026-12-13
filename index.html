@@ -643,7 +643,7 @@ function eatFood(s) {
   }
 }
 
-// ---- БОТЫ v34: макс. агрессия + экстренное уклонение + буст ----
+// ---- БОТЫ v35: МАКС агрессия + МАКС буст + МАКС уклонение ----
 function updateBots(dt) {
   const all = [player, ...bots];
   for (const b of bots) {
@@ -664,38 +664,38 @@ function updateBots(dt) {
     let speed = BASE_SPEED * dt * 0.95;
     let useBoost = false;
 
-    // 1. БЛИЖАЙШАЯ ОПАСНОСТЬ (тело в радиусе 90px)
+    // 1. БЛИЖАЙШАЯ ОПАСНОСТЬ (тело в радиусе 100px)
     let nearestDanger = null, nearestDangerDist = 999999;
     for (const other of all) {
       if (other === b || other.dead) continue;
       for (let i = 2; i < other.segs.length; i += 2) {
         const seg = other.segs[i];
         const d = Math.hypot(head.x - seg.x, head.y - seg.y);
-        if (d < 90 && d < nearestDangerDist) {
+        if (d < 100 && d < nearestDangerDist) {
           nearestDanger = seg; nearestDangerDist = d;
         }
       }
     }
 
-    // 2. ЭКСТРЕННОЕ УКЛОНЕНИЕ: если тело ближе 90px — резко уходим
-    if (nearestDanger && nearestDangerDist < 90) {
+    // 2. ЭКСТРЕННОЕ УКЛОНЕНИЕ (ближе 100px)
+    if (nearestDanger && nearestDangerDist < 100) {
       const awayAng = Math.atan2(head.y - nearestDanger.y, head.x - nearestDanger.x);
       let diff = awayAng - b.angle;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
-      // МГНОВЕННЫЙ поворот
       b.angle += Math.max(-0.80 * dt, Math.min(0.80 * dt, diff));
-      // буст при уклонении, если есть длина
-      if (b.segs.length > 20) useBoost = true;
+      // БУСТ при уклонении, если длина > 15
+      if (b.segs.length > 15) useBoost = true;
     } else {
-      // 3. АГРЕССИЯ: ищем цель (60% игрок / 40% бот)
+      // 3. ПОИСК ЦЕЛИ (радиус 900 — максимум)
       let candidates = [];
       for (const other of all) {
         if (other === b || other.dead) continue;
         const d = Math.hypot(head.x - other.segs[0].x, head.y - other.segs[0].y);
-        if (d < 700) candidates.push({ snake: other, dist: d });
+        if (d < 900) candidates.push({ snake: other, dist: d });
       }
 
+      // 4. Шанс 60/40 (игрок / бот)
       let target = null, targetDist = 999999;
       if (candidates.length > 0) {
         const playerCand = candidates.find(c => c.snake === player);
@@ -712,25 +712,25 @@ function updateBots(dt) {
         }
       }
 
-      // 4. Еда
+      // 5. ЕДА (радиус 25)
       let food = null, foodDist = 999999;
       for (const f of foods) {
         const d = Math.hypot(head.x - f.x, head.y - f.y);
-        if (d < 20 && d < foodDist) { foodDist = d; food = f; }
+        if (d < 25 && d < foodDist) { foodDist = d; food = f; }
       }
 
-      // 5. ТАРАН, если цель близко (< 400px) — летим прямо на голову
-      if (target && targetDist < 400) {
+      // 6. АТАКА: если цель ближе 600px — летим прямо на голову + БУСТ
+      if (target && targetDist < 600) {
         const th = target.segs[0];
         const targetAng = Math.atan2(th.y - head.y, th.x - head.x);
         let diff = targetAng - b.angle;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
-        b.angle += Math.max(-0.35 * dt, Math.min(0.35 * dt, diff));
-        // БУСТ В ПОГОНЕ, если длина > 25
-        if (b.segs.length > 25 && targetDist < 350) useBoost = true;
+        b.angle += Math.max(-0.40 * dt, Math.min(0.40 * dt, diff));
+        // БУСТ В АТАКЕ, если длина > 15
+        if (b.segs.length > 15) useBoost = true;
       } else {
-        // 6. Обычное движение
+        // 7. Обычное движение (фланг)
         const baseAng = b.angle;
         const safeAngles = [];
         for (let i = -15; i <= 15; i++) {
@@ -796,14 +796,14 @@ function updateBots(dt) {
       }
     }
 
-    // 7. БУСТ: тратит длину, ускоряет
-    if (useBoost && b.segs.length > 20) {
+    // 8. БУСТ: включаем, если useBoost и есть длина
+    if (useBoost && b.segs.length > 15) {
       speed = BOOST_SPEED * dt * 0.95;
-      // тратим длину
-      if (Math.random() < 0.5) b.segs.pop();
+      // тратим длину быстрее
+      if (Math.random() < 0.4) b.segs.pop();
     }
 
-    // 8. Движение
+    // 9. Движение
     const nx = head.x + Math.cos(b.angle) * speed;
     const ny = head.y + Math.sin(b.angle) * speed;
 
@@ -816,7 +816,7 @@ function updateBots(dt) {
     head.x = nx;
     head.y = ny;
 
-    // 9. Сегменты
+    // 10. Сегменты
     for (let i = 1; i < b.segs.length; i++) {
       const prev = b.segs[i - 1];
       const cur = b.segs[i];
