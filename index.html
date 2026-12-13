@@ -643,7 +643,7 @@ function eatFood(s) {
   }
 }
 
-// ---- БОТЫ v36: таран игрока в приоритете, уклонение только от других ----
+// ---- БОТЫ v37: таран только по свободному пути + уклонение ----
 function updateBots(dt) {
   const all = [player, ...bots];
   for (const b of bots) {
@@ -664,63 +664,24 @@ function updateBots(dt) {
     let speed = BASE_SPEED * dt * 0.95;
     let useBoost = false;
 
-    // 1. БЛИЖАЙШАЯ ЦЕЛЬ (игрок или бот)
-    let target = null, targetDist = 999999;
-    for (const other of all) {
-      if (other === b || other.dead) continue;
-      const d = Math.hypot(head.x - other.segs[0].x, head.y - other.segs[0].y);
-      if (d < 900 && d < targetDist) {
-        // шанс 60% игрок / 40% бот — но если игрок ближе 300px, он приоритет
-        if (other === player) {
-          if (d < 300) { target = other; targetDist = d; break; }
-          else if (Math.random() < 0.6) { target = other; targetDist = d; }
-        } else if (!target && Math.random() < 0.4) {
-          target = other; targetDist = d;
+    // 1. Проверка: свободен ли путь к цели (нет тел на линии)
+    function pathClear(tx, ty, ignoreSnake) {
+      const ang = Math.atan2(ty - head.y, tx - head.x);
+      for (let step = 30; step <= 250; step += 30) {
+        const px = head.x + Math.cos(ang) * step;
+        const py = head.y + Math.sin(ang) * step;
+        for (const other of all) {
+          if (other === b || other === ignoreSnake || other.dead) continue;
+          for (let i = 2; i < other.segs.length; i += 2) {
+            const seg = other.segs[i];
+            if (Math.hypot(px - seg.x, py - seg.y) < 28) return false;
+          }
         }
       }
+      return true;
     }
 
-    // 2. ТАРАН ИГРОКА: если цель — игрок и ближе 300px, ИГНОРИРУЕМ уклонение
-    if (target === player && targetDist < 300) {
-      const th = player.segs[0];
-      const targetAng = Math.atan2(th.y - head.y, th.x - head.x);
-      let diff = targetAng - b.angle;
-      while (diff > Math.PI) diff -= Math.PI * 2;
-      while (diff < -Math.PI) diff += Math.PI * 2;
-      b.angle += Math.max(-0.50 * dt, Math.min(0.50 * dt, diff));
-
-      // БУСТ при таране
-      if (b.segs.length > 15) useBoost = true;
-
-      // движение
-      if (useBoost) {
-        speed = BOOST_SPEED * dt * 0.95;
-        if (Math.random() < 0.4) b.segs.pop();
-      }
-      const nx = head.x + Math.cos(b.angle) * speed;
-      const ny = head.y + Math.sin(b.angle) * speed;
-
-      if (nx < 30 || nx > WORLD-30 || ny < 30 || ny > WORLD-30) {
-        b.angle = Math.atan2(WORLD/2 - head.y, WORLD/2 - head.x);
-        continue;
-      }
-
-      head.x = nx;
-      head.y = ny;
-
-      for (let i = 1; i < b.segs.length; i++) {
-        const prev = b.segs[i - 1];
-        const cur = b.segs[i];
-        const dx = cur.x - prev.x;
-        const dy = cur.y - prev.y;
-        const d = Math.hypot(dx, dy) || 1;
-        cur.x = prev.x + (dx / d) * SEG_DIST;
-        cur.y = prev.y + (dy / d) * SEG_DIST;
-      }
-      continue;
-    }
-
-    // 3. ОБЫЧНОЕ УКЛОНЕНИЕ (если цель не игрок или игрок далеко)
+    // 2. БЛИЖАЙШАЯ ОПАСНОСТЬ (тело в радиусе 100px)
     let nearestDanger = null, nearestDangerDist = 999999;
     for (const other of all) {
       if (other === b || other.dead) continue;
@@ -733,103 +694,129 @@ function updateBots(dt) {
       }
     }
 
-    if (nearestDanger && nearestDangerDist < 100) {
+    // 3. ВЫБОР ЦЕЛИ (игрок приоритет, если близко)
+    let target = null, targetDist = 999999;
+    for (const other of all) {
+      if (other === b || other.dead) continue;
+      const d = Math.hypot(head.x - other.segs[0].x, head.y - other.segs[0].y);
+      if (d < 900) {
+        if (other === player) {
+          if (d < 400) { target = other; targetDist = d; break; }
+          else if (Math.random() < 0.6 && (!target || d < targetDist)) { target = other; targetDist = d; }
+        } else if (!target && Math.random() < 0.4) {
+          target = other; targetDist = d;
+        }
+      }
+    }
+
+    // 4. ТАРАН: цель — игрок, ближе 400px, и путь свободен
+    if (target === player && targetDist < 400 && pathClear(player.segs[0].x, player.segs[0].y, player)) {
+      const th = player.segs[0];
+      const targetAng = Math.atan2(th.y - head.y, th.x - head.x);
+      let diff = targetAng - b.angle;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      b.angle += Math.max(-0.60 * dt, Math.min(0.60 * dt, diff));
+      if (b.segs.length > 15) useBoost = true;
+    }
+    // 5. ЭКСТРЕННОЕ УКЛОНЕНИЕ
+    else if (nearestDanger && nearestDangerDist < 100) {
       const awayAng = Math.atan2(head.y - nearestDanger.y, head.x - nearestDanger.x);
       let diff = awayAng - b.angle;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
       b.angle += Math.max(-0.80 * dt, Math.min(0.80 * dt, diff));
       if (b.segs.length > 15) useBoost = true;
-    } else {
-      // 4. АТАКА ДРУГИХ БОТОВ (если цель — бот)
-      if (target && target !== player && targetDist < 600) {
-        const th = target.segs[0];
-        const targetAng = Math.atan2(th.y - head.y, th.x - head.x);
-        let diff = targetAng - b.angle;
-        while (diff > Math.PI) diff -= Math.PI * 2;
-        while (diff < -Math.PI) diff += Math.PI * 2;
-        b.angle += Math.max(-0.40 * dt, Math.min(0.40 * dt, diff));
-        if (b.segs.length > 15) useBoost = true;
-      } else {
-        // 5. Обычное движение
-        let food = null, foodDist = 999999;
-        for (const f of foods) {
-          const d = Math.hypot(head.x - f.x, head.y - f.y);
-          if (d < 25 && d < foodDist) { foodDist = d; food = f; }
-        }
+    }
+    // 6. АТАКА ДРУГОГО БОТА
+    else if (target && target !== player && targetDist < 600 && pathClear(target.segs[0].x, target.segs[0].y, target)) {
+      const th = target.segs[0];
+      const targetAng = Math.atan2(th.y - head.y, th.x - head.x);
+      let diff = targetAng - b.angle;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      b.angle += Math.max(-0.45 * dt, Math.min(0.45 * dt, diff));
+      if (b.segs.length > 15) useBoost = true;
+    }
+    // 7. ОБЫЧНОЕ ДВИЖЕНИЕ
+    else {
+      let food = null, foodDist = 999999;
+      for (const f of foods) {
+        const d = Math.hypot(head.x - f.x, head.y - f.y);
+        if (d < 25 && d < foodDist) { foodDist = d; food = f; }
+      }
 
-        const baseAng = b.angle;
-        const safeAngles = [];
-        for (let i = -15; i <= 15; i++) {
-          const testAng = baseAng + i * 0.15;
-          let safe = true;
-          for (const dist of [50, 100, 150, 200, 250]) {
-            const fx = head.x + Math.cos(testAng) * dist;
-            const fy = head.y + Math.sin(testAng) * dist;
-            if (fx < 100 || fx > WORLD-100 || fy < 100 || fy > WORLD-100) { safe = false; break; }
-            for (const other of all) {
-              if (other === b || other.dead) continue;
-              for (let j = 2; j < other.segs.length; j += 2) {
-                const seg = other.segs[j];
-                if (Math.hypot(fx - seg.x, fy - seg.y) < 32) { safe = false; break; }
-              }
-              if (!safe) break;
+      const baseAng = b.angle;
+      const safeAngles = [];
+      for (let i = -15; i <= 15; i++) {
+        const testAng = baseAng + i * 0.15;
+        let safe = true;
+        for (const dist of [50, 100, 150, 200, 250]) {
+          const fx = head.x + Math.cos(testAng) * dist;
+          const fy = head.y + Math.sin(testAng) * dist;
+          if (fx < 100 || fx > WORLD-100 || fy < 100 || fy > WORLD-100) { safe = false; break; }
+          for (const other of all) {
+            if (other === b || other.dead) continue;
+            for (let j = 2; j < other.segs.length; j += 2) {
+              const seg = other.segs[j];
+              if (Math.hypot(fx - seg.x, fy - seg.y) < 32) { safe = false; break; }
             }
             if (!safe) break;
           }
-          if (safe) safeAngles.push(testAng);
+          if (!safe) break;
         }
-
-        let chosenAng = b.angle;
-        if (safeAngles.length > 0) {
-          if (target) {
-            const th = target.segs[0];
-            const sideAng = target.angle + Math.PI / 2;
-            const cutX = th.x + Math.cos(sideAng) * 200;
-            const cutY = th.y + Math.sin(sideAng) * 200;
-            const targetAng = Math.atan2(cutY - head.y, cutX - head.x);
-            let best = safeAngles[0], bestDiff = 999;
-            for (const a of safeAngles) {
-              let d = Math.abs(a - targetAng);
-              while (d > Math.PI) d = Math.abs(d - Math.PI*2);
-              if (d < bestDiff) { bestDiff = d; best = a; }
-            }
-            chosenAng = best;
-          } else if (food) {
-            const targetAng = Math.atan2(food.y - head.y, food.x - head.x);
-            let best = safeAngles[0], bestDiff = 999;
-            for (const a of safeAngles) {
-              let d = Math.abs(a - targetAng);
-              while (d > Math.PI) d = Math.abs(d - Math.PI*2);
-              if (d < bestDiff) { bestDiff = d; best = a; }
-            }
-            chosenAng = best;
-          } else {
-            if (safeAngles.includes(baseAng)) chosenAng = baseAng;
-            else chosenAng = safeAngles[Math.floor(safeAngles.length/2)];
-          }
-        }
-
-        if (!b._desiredAngle) b._desiredAngle = b.angle;
-        let targetDiff = chosenAng - b._desiredAngle;
-        while (targetDiff > Math.PI) targetDiff -= Math.PI * 2;
-        while (targetDiff < -Math.PI) targetDiff += Math.PI * 2;
-        b._desiredAngle += Math.max(-0.08 * dt, Math.min(0.08 * dt, targetDiff));
-
-        let diff = b._desiredAngle - b.angle;
-        while (diff > Math.PI) diff -= Math.PI * 2;
-        while (diff < -Math.PI) diff += Math.PI * 2;
-        b.angle += Math.max(-0.08 * dt, Math.min(0.08 * dt, diff));
+        if (safe) safeAngles.push(testAng);
       }
+
+      let chosenAng = b.angle;
+      if (safeAngles.length > 0) {
+        if (target) {
+          const th = target.segs[0];
+          const sideAng = target.angle + Math.PI / 2;
+          const cutX = th.x + Math.cos(sideAng) * 200;
+          const cutY = th.y + Math.sin(sideAng) * 200;
+          const targetAng = Math.atan2(cutY - head.y, cutX - head.x);
+          let best = safeAngles[0], bestDiff = 999;
+          for (const a of safeAngles) {
+            let d = Math.abs(a - targetAng);
+            while (d > Math.PI) d = Math.abs(d - Math.PI*2);
+            if (d < bestDiff) { bestDiff = d; best = a; }
+          }
+          chosenAng = best;
+        } else if (food) {
+          const targetAng = Math.atan2(food.y - head.y, food.x - head.x);
+          let best = safeAngles[0], bestDiff = 999;
+          for (const a of safeAngles) {
+            let d = Math.abs(a - targetAng);
+            while (d > Math.PI) d = Math.abs(d - Math.PI*2);
+            if (d < bestDiff) { bestDiff = d; best = a; }
+          }
+          chosenAng = best;
+        } else {
+          if (safeAngles.includes(baseAng)) chosenAng = baseAng;
+          else chosenAng = safeAngles[Math.floor(safeAngles.length/2)];
+        }
+      }
+
+      if (!b._desiredAngle) b._desiredAngle = b.angle;
+      let targetDiff = chosenAng - b._desiredAngle;
+      while (targetDiff > Math.PI) targetDiff -= Math.PI * 2;
+      while (targetDiff < -Math.PI) targetDiff += Math.PI * 2;
+      b._desiredAngle += Math.max(-0.08 * dt, Math.min(0.08 * dt, targetDiff));
+
+      let diff = b._desiredAngle - b.angle;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      b.angle += Math.max(-0.08 * dt, Math.min(0.08 * dt, diff));
     }
 
-    // 6. БУСТ
+    // 8. БУСТ
     if (useBoost && b.segs.length > 15) {
       speed = BOOST_SPEED * dt * 0.95;
       if (Math.random() < 0.4) b.segs.pop();
     }
 
-    // 7. Движение
+    // 9. Движение
     const nx = head.x + Math.cos(b.angle) * speed;
     const ny = head.y + Math.sin(b.angle) * speed;
 
@@ -842,7 +829,7 @@ function updateBots(dt) {
     head.x = nx;
     head.y = ny;
 
-    // 8. Сегменты
+    // 10. Сегменты
     for (let i = 1; i < b.segs.length; i++) {
       const prev = b.segs[i - 1];
       const cur = b.segs[i];
