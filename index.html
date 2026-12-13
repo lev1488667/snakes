@@ -642,7 +642,7 @@ function eatFood(s) {
   }
 }
 
-// ---- БОТЫ v40: рывок в сторону при опасности + таран ----
+// ---- БОТЫ v41: плавный уворот без телепорта, проверка границы ----
 function updateBots(dt) {
   const all = [player, ...bots];
   for (const b of bots) {
@@ -683,15 +683,13 @@ function updateBots(dt) {
       if (dangerOnPath) break;
     }
 
-    // 2. РЫВОК В СТОРОНУ: если опасность — сдвигаем всю змейку на 50px вбок
+    // 2. ПЛАВНЫЙ УВОРОТ: резкий поворот, без сдвига
     if (dangerOnPath && nearestDangerSeg) {
       const awayAng = Math.atan2(head.y - nearestDangerSeg.y, head.x - nearestDangerSeg.x);
-      const shiftX = Math.cos(awayAng) * 50;
-      const shiftY = Math.sin(awayAng) * 50;
-      for (const seg of b.segs) { seg.x += shiftX; seg.y += shiftY; }
       let diff = awayAng - b.angle;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
+      // максимальный поворот 1.0, но без сдвига
       b.angle += Math.max(-1.0 * dt, Math.min(1.0 * dt, diff));
       if (b.segs.length > 15) useBoost = true;
     }
@@ -781,7 +779,7 @@ function updateBots(dt) {
       if (Math.random() < 0.4) b.segs.pop();
     }
 
-    // 5. Движение
+    // 5. Движение (с проверкой границы)
     const nx = head.x + Math.cos(b.angle) * speed;
     const ny = head.y + Math.sin(b.angle) * speed;
 
@@ -794,15 +792,18 @@ function updateBots(dt) {
     head.x = nx;
     head.y = ny;
 
-    // 6. Сегменты
+    // 6. Сегменты (с проверкой границы)
     for (let i = 1; i < b.segs.length; i++) {
       const prev = b.segs[i - 1];
       const cur = b.segs[i];
       const dx = cur.x - prev.x;
       const dy = cur.y - prev.y;
       const d = Math.hypot(dx, dy) || 1;
-      cur.x = prev.x + (dx / d) * SEG_DIST;
-      cur.y = prev.y + (dy / d) * SEG_DIST;
+      const newX = prev.x + (dx / d) * SEG_DIST;
+      const newY = prev.y + (dy / d) * SEG_DIST;
+      // не даём сегментам уйти за границу
+      cur.x = Math.max(20, Math.min(WORLD-20, newX));
+      cur.y = Math.max(20, Math.min(WORLD-20, newY));
     }
   }
 }
