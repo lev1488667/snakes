@@ -642,7 +642,7 @@ function eatFood(s) {
   }
 }
 
-// ---- БОТЫ v42: только плавный поворот, НИКАКИХ телепортов ----
+// ---- БОТЫ v43: плавный уворот за 300px, БЕЗ телепортов ----
 function updateBots(dt) {
   const all = [player, ...bots];
   for (const b of bots) {
@@ -683,13 +683,13 @@ function updateBots(dt) {
       if (dangerOnPath) break;
     }
 
-    // 2. УВОРОТ: плавный поворот (0.15), без сдвига
+    // 2. ПЛАВНЫЙ УВОРОТ (0.12 — без дёрганья, без телепорта)
     if (dangerOnPath && nearestDangerSeg) {
       const awayAng = Math.atan2(head.y - nearestDangerSeg.y, head.x - nearestDangerSeg.x);
       let diff = awayAng - b.angle;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
-      b.angle += Math.max(-0.15 * dt, Math.min(0.15 * dt, diff));
+      b.angle += Math.max(-0.12 * dt, Math.min(0.12 * dt, diff));
       if (b.segs.length > 15) useBoost = true;
     }
     // 3. ТАРАН
@@ -714,7 +714,7 @@ function updateBots(dt) {
         let diff = targetAng - b.angle;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
-        b.angle += Math.max(-0.20 * dt, Math.min(0.20 * dt, diff));
+        b.angle += Math.max(-0.15 * dt, Math.min(0.15 * dt, diff));
         if (b.segs.length > 15) useBoost = true;
       } else {
         // обычное движение
@@ -764,11 +764,11 @@ function updateBots(dt) {
         let targetDiff = chosenAng - b._desiredAngle;
         while (targetDiff > Math.PI) targetDiff -= Math.PI * 2;
         while (targetDiff < -Math.PI) targetDiff += Math.PI * 2;
-        b._desiredAngle += Math.max(-0.12 * dt, Math.min(0.12 * dt, targetDiff));
+        b._desiredAngle += Math.max(-0.10 * dt, Math.min(0.10 * dt, targetDiff));
         let diff = b._desiredAngle - b.angle;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
-        b.angle += Math.max(-0.12 * dt, Math.min(0.12 * dt, diff));
+        b.angle += Math.max(-0.10 * dt, Math.min(0.10 * dt, diff));
       }
     }
 
