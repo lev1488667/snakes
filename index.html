@@ -642,7 +642,7 @@ function eatFood(s) {
   }
 }
 
-// ---- БОТЫ v41: плавный уворот без телепорта, проверка границы ----
+// ---- БОТЫ v42: только плавный поворот, НИКАКИХ телепортов ----
 function updateBots(dt) {
   const all = [player, ...bots];
   for (const b of bots) {
@@ -663,7 +663,7 @@ function updateBots(dt) {
     let speed = BASE_SPEED * dt * 0.95;
     let useBoost = false;
 
-    // 1. Проверка: есть ли тело на пути (300px вперёд)
+    // 1. Опасность на пути (300px)
     let dangerOnPath = false;
     let nearestDangerSeg = null, nearestDangerDist = 999999;
     for (let step = 40; step <= 300; step += 40) {
@@ -683,14 +683,13 @@ function updateBots(dt) {
       if (dangerOnPath) break;
     }
 
-    // 2. ПЛАВНЫЙ УВОРОТ: резкий поворот, без сдвига
+    // 2. УВОРОТ: плавный поворот (0.15), без сдвига
     if (dangerOnPath && nearestDangerSeg) {
       const awayAng = Math.atan2(head.y - nearestDangerSeg.y, head.x - nearestDangerSeg.x);
       let diff = awayAng - b.angle;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
-      // максимальный поворот 1.0, но без сдвига
-      b.angle += Math.max(-1.0 * dt, Math.min(1.0 * dt, diff));
+      b.angle += Math.max(-0.15 * dt, Math.min(0.15 * dt, diff));
       if (b.segs.length > 15) useBoost = true;
     }
     // 3. ТАРАН
@@ -715,7 +714,7 @@ function updateBots(dt) {
         let diff = targetAng - b.angle;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
-        b.angle += Math.max(-0.60 * dt, Math.min(0.60 * dt, diff));
+        b.angle += Math.max(-0.20 * dt, Math.min(0.20 * dt, diff));
         if (b.segs.length > 15) useBoost = true;
       } else {
         // обычное движение
@@ -801,7 +800,6 @@ function updateBots(dt) {
       const d = Math.hypot(dx, dy) || 1;
       const newX = prev.x + (dx / d) * SEG_DIST;
       const newY = prev.y + (dy / d) * SEG_DIST;
-      // не даём сегментам уйти за границу
       cur.x = Math.max(20, Math.min(WORLD-20, newX));
       cur.y = Math.max(20, Math.min(WORLD-20, newY));
     }
